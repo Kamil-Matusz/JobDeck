@@ -3,32 +3,32 @@ from sqlmodel import select
 from app.models import StatusChange
 
 
-def make_company(client, name="ACME"):
-    return client.post("/api/companies", json={"name": name}).json()["id"]
+def make_company(auth_client, name="ACME"):
+    return auth_client.post("/api/companies", json={"name": name}).json()["id"]
 
 
-def make_offer(client, company_id, url="https://acme.pl/jobs/1", title="Python Dev", **extra):
-    r = client.post(
+def make_offer(auth_client, company_id, url="https://acme.pl/jobs/1", title="Python Dev", **extra):
+    r = auth_client.post(
         "/api/offers", json={"company_id": company_id, "title": title, "url": url, **extra}
     )
     assert r.status_code == 201, r.text
     return r.json()
 
 
-def history(client, offer_id):
+def history(auth_client, offer_id):
     return [
         (h["from_status"], h["to_status"])
-        for h in client.get(f"/api/offers/{offer_id}").json()["history"]
+        for h in auth_client.get(f"/api/offers/{offer_id}").json()["history"]
     ]
 
 
-def set_status(client, offer_id, status):
-    return client.patch(f"/api/offers/{offer_id}/status", json={"status": status})
+def set_status(auth_client, offer_id, status):
+    return auth_client.patch(f"/api/offers/{offer_id}/status", json={"status": status})
 
 
-def test_create_offer_returns_read(client):
-    cid = make_company(client)
-    o = make_offer(client, cid, salary_text="20k", work_mode="remote", source="justjoin")
+def test_create_offer_returns_read(auth_client):
+    cid = make_company(auth_client)
+    o = make_offer(auth_client, cid, salary_text="20k", work_mode="remote", source="justjoin")
     assert o["company_name"] == "ACME"
     assert o["status"] == "saved"
     assert o["work_mode"] == "remote"
@@ -36,57 +36,59 @@ def test_create_offer_returns_read(client):
     assert o["applied_at"] is None
 
 
-def test_create_offer_records_initial_history(client):
-    o = make_offer(client, make_company(client))
-    assert history(client, o["id"]) == [(None, "saved")]
+def test_create_offer_records_initial_history(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    assert history(auth_client, o["id"]) == [(None, "saved")]
 
 
-def test_duplicate_url_returns_existing_id(client):
-    cid = make_company(client)
-    first = make_offer(client, cid)
-    r = client.post(
+def test_duplicate_url_returns_existing_id(auth_client):
+    cid = make_company(auth_client)
+    first = make_offer(auth_client, cid)
+    r = auth_client.post(
         "/api/offers", json={"company_id": cid, "title": "Inna", "url": "https://acme.pl/jobs/1"}
     )
     assert r.status_code == 409
     assert r.json() == {"detail": "offer_exists", "existing_offer_id": first["id"]}
 
 
-def test_patch_to_duplicate_url_409(client):
-    cid = make_company(client)
-    first = make_offer(client, cid, url="https://acme.pl/jobs/1")
-    second = make_offer(client, cid, url="https://acme.pl/jobs/2")
-    r = client.patch(f"/api/offers/{second['id']}", json={"url": "https://acme.pl/jobs/1"})
+def test_patch_to_duplicate_url_409(auth_client):
+    cid = make_company(auth_client)
+    first = make_offer(auth_client, cid, url="https://acme.pl/jobs/1")
+    second = make_offer(auth_client, cid, url="https://acme.pl/jobs/2")
+    r = auth_client.patch(f"/api/offers/{second['id']}", json={"url": "https://acme.pl/jobs/1"})
     assert r.status_code == 409
     assert r.json()["existing_offer_id"] == first["id"]
 
 
-def test_patch_same_url_is_not_duplicate(client):
-    o = make_offer(client, make_company(client))
-    r = client.patch(f"/api/offers/{o['id']}", json={"url": o["url"], "notes": "x"})
+def test_patch_same_url_is_not_duplicate(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    r = auth_client.patch(f"/api/offers/{o['id']}", json={"url": o["url"], "notes": "x"})
     assert r.status_code == 200
     assert r.json()["notes"] == "x"
 
 
-def test_url_must_be_http(client):
-    cid = make_company(client)
-    r = client.post("/api/offers", json={"company_id": cid, "title": "Dev", "url": "ftp://x"})
+def test_url_must_be_http(auth_client):
+    cid = make_company(auth_client)
+    r = auth_client.post("/api/offers", json={"company_id": cid, "title": "Dev", "url": "ftp://x"})
     assert r.status_code == 422
 
 
-def test_create_with_unknown_company_404(client):
-    r = client.post("/api/offers", json={"company_id": 999, "title": "Dev", "url": "https://x.pl"})
+def test_create_with_unknown_company_404(auth_client):
+    r = auth_client.post(
+        "/api/offers", json={"company_id": 999, "title": "Dev", "url": "https://x.pl"}
+    )
     assert r.status_code == 404
     assert r.json()["detail"] == "company_not_found"
 
 
-def test_filter_by_status_and_q(client):
-    acme = make_company(client, "ACME")
-    beta = make_company(client, "Beta")
-    a = make_offer(client, acme, url="https://acme.pl/1", title="Backend")
-    b = make_offer(client, beta, url="https://beta.pl/1", title="Frontend")
-    set_status(client, b["id"], "applied")
+def test_filter_by_status_and_q(auth_client):
+    acme = make_company(auth_client, "ACME")
+    beta = make_company(auth_client, "Beta")
+    a = make_offer(auth_client, acme, url="https://acme.pl/1", title="Backend")
+    b = make_offer(auth_client, beta, url="https://beta.pl/1", title="Frontend")
+    set_status(auth_client, b["id"], "applied")
 
-    ids = lambda params: [o["id"] for o in client.get("/api/offers", params=params).json()]  # noqa: E731
+    ids = lambda params: [o["id"] for o in auth_client.get("/api/offers", params=params).json()]  # noqa: E731
     assert ids({"q": "acme"}) == [a["id"]]
     assert ids({"q": "FRONT"}) == [b["id"]]
     assert ids({"status": "applied"}) == [b["id"]]
@@ -94,23 +96,23 @@ def test_filter_by_status_and_q(client):
     assert ids({"q": "%"}) == []
 
 
-def test_list_sorted_by_updated_at_desc(client):
-    cid = make_company(client)
-    a = make_offer(client, cid, url="https://acme.pl/1")
-    b = make_offer(client, cid, url="https://acme.pl/2")
-    assert [o["id"] for o in client.get("/api/offers").json()] == [b["id"], a["id"]]
-    set_status(client, a["id"], "applied")
-    assert [o["id"] for o in client.get("/api/offers").json()] == [a["id"], b["id"]]
+def test_list_sorted_by_updated_at_desc(auth_client):
+    cid = make_company(auth_client)
+    a = make_offer(auth_client, cid, url="https://acme.pl/1")
+    b = make_offer(auth_client, cid, url="https://acme.pl/2")
+    assert [o["id"] for o in auth_client.get("/api/offers").json()] == [b["id"], a["id"]]
+    set_status(auth_client, a["id"], "applied")
+    assert [o["id"] for o in auth_client.get("/api/offers").json()] == [a["id"], b["id"]]
 
 
-def test_status_change_appends_history_and_sets_applied_at(client):
-    o = make_offer(client, make_company(client))
-    first = set_status(client, o["id"], "applied").json()["applied_at"]
+def test_status_change_appends_history_and_sets_applied_at(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    first = set_status(auth_client, o["id"], "applied").json()["applied_at"]
     assert first is not None
-    set_status(client, o["id"], "hr_interview")
-    again = set_status(client, o["id"], "applied").json()
+    set_status(auth_client, o["id"], "hr_interview")
+    again = set_status(auth_client, o["id"], "applied").json()
     assert again["applied_at"] == first
-    assert history(client, o["id"]) == [
+    assert history(auth_client, o["id"]) == [
         (None, "saved"),
         ("saved", "applied"),
         ("applied", "hr_interview"),
@@ -118,47 +120,47 @@ def test_status_change_appends_history_and_sets_applied_at(client):
     ]
 
 
-def test_same_status_is_noop(client):
-    o = make_offer(client, make_company(client))
-    r = set_status(client, o["id"], "saved")
+def test_same_status_is_noop(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    r = set_status(auth_client, o["id"], "saved")
     assert r.status_code == 200
-    assert history(client, o["id"]) == [(None, "saved")]
+    assert history(auth_client, o["id"]) == [(None, "saved")]
 
 
-def test_invalid_status_422(client):
-    o = make_offer(client, make_company(client))
-    assert set_status(client, o["id"], "hired").status_code == 422
+def test_invalid_status_422(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    assert set_status(auth_client, o["id"], "hired").status_code == 422
 
 
-def test_patch_cannot_change_status(client):
-    o = make_offer(client, make_company(client))
-    r = client.patch(f"/api/offers/{o['id']}", json={"status": "applied"})
+def test_patch_cannot_change_status(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    r = auth_client.patch(f"/api/offers/{o['id']}", json={"status": "applied"})
     assert r.status_code == 200
     assert r.json()["status"] == "saved"
 
 
-def test_patch_null_title_422(client):
-    o = make_offer(client, make_company(client))
-    assert client.patch(f"/api/offers/{o['id']}", json={"title": None}).status_code == 422
+def test_patch_null_title_422(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    assert auth_client.patch(f"/api/offers/{o['id']}", json={"title": None}).status_code == 422
 
 
-def test_detail_has_no_cv_by_default(client):
-    o = make_offer(client, make_company(client))
-    detail = client.get(f"/api/offers/{o['id']}").json()
+def test_detail_has_no_cv_by_default(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    detail = auth_client.get(f"/api/offers/{o['id']}").json()
     assert detail["cv"] is None
     assert detail["company_name"] == "ACME"
 
 
-def test_delete_removes_history(client, session):
-    o = make_offer(client, make_company(client))
-    set_status(client, o["id"], "applied")
-    assert client.delete(f"/api/offers/{o['id']}").status_code == 204
-    assert client.get(f"/api/offers/{o['id']}").status_code == 404
+def test_delete_removes_history(auth_client, session):
+    o = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, o["id"], "applied")
+    assert auth_client.delete(f"/api/offers/{o['id']}").status_code == 204
+    assert auth_client.get(f"/api/offers/{o['id']}").status_code == 404
     assert session.exec(select(StatusChange)).all() == []
 
 
-def test_unknown_offer_404(client):
-    assert client.get("/api/offers/999").status_code == 404
-    assert client.patch("/api/offers/999", json={"notes": "x"}).status_code == 404
-    assert set_status(client, 999, "applied").status_code == 404
-    assert client.delete("/api/offers/999").status_code == 404
+def test_unknown_offer_404(auth_client):
+    assert auth_client.get("/api/offers/999").status_code == 404
+    assert auth_client.patch("/api/offers/999", json={"notes": "x"}).status_code == 404
+    assert set_status(auth_client, 999, "applied").status_code == 404
+    assert auth_client.delete("/api/offers/999").status_code == 404

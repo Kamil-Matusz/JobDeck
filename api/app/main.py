@@ -1,7 +1,9 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import companies, offers
+from app.auth import router as auth
+from app.auth.deps import require_user
 from app.settings import get_settings
 
 
@@ -25,8 +27,10 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    api.include_router(companies.router)
-    api.include_router(offers.router)
+    protected = [Depends(require_user)]
+    api.include_router(auth.router)
+    api.include_router(companies.router, dependencies=protected)
+    api.include_router(offers.router, dependencies=protected)
     app.include_router(api)
     app.add_exception_handler(offers.OfferExistsError, offers.offer_exists_handler)
     return app
