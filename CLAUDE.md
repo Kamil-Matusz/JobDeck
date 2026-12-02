@@ -12,23 +12,20 @@ The repo is at an early scaffold stage. The source of truth for what to build ne
 
 Docs, UI strings, and comments are in Polish; keep user-facing text in Polish.
 
-Where the plan and the repo disagree, the repo wins: databases are named `jobdeck` / `jobdeck_test` (not `tracker`), and the frontend uses React 19, TypeScript 7, Vite 8, oxlint.
+Where the plan and the repo disagree, the repo wins: the dev database is named `jobdeck` (not `tracker`), tests use Testcontainers instead of a `*_test` database, Python runs only in Docker (no local Python/uv), and the frontend uses React 19, TypeScript 7, Vite 8, oxlint.
 
 ## Commands
 
-Local Postgres (port **5433**, also creates `jobdeck_test` via `api/docker/init-test-db.sql`):
+API (`api/`, Python 3.12 + uv inside the `api` compose service; there is no local Python):
 ```bash
-cd api && docker compose up -d && cp .env.example .env
+cd api && cp .env.example .env
+docker compose up -d                    # Postgres on :5433 + API with reload on http://localhost:8000/api/docs
+docker compose run --rm api uv run pytest                                  # all tests
+docker compose run --rm api uv run pytest tests/test_health.py::test_health -v   # single test
+docker compose run --rm api sh -c "uv run ruff check . && uv run ruff format --check ."  # lint (CI runs both)
+docker compose run --rm api uv add <pkg>                                   # dependencies (updates pyproject.toml/uv.lock)
 ```
-
-API (`api/`, Python 3.12, uv):
-```bash
-uv sync
-uv run fastapi dev app/main.py          # http://localhost:8000/api/docs
-uv run pytest                           # all tests
-uv run pytest tests/test_health.py::test_health -v   # single test
-uv run ruff check . && uv run ruff format --check .  # lint (CI runs both)
-```
+The `api` service mounts the Docker socket so Testcontainers can start sibling containers (reached via `host.docker.internal`); `.venv` lives in the `venv` volume.
 
 Web (`web/`, Node 22):
 ```bash
@@ -41,7 +38,7 @@ npm run typecheck                       # tsc -b
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the `api` job only on changes under `api/**` and the `web` job only on `web/**` (both on workflow changes). The api job sets `TEST_DATABASE_URL` and `COOKIE_SECURE=false`.
+CI (`.github/workflows/ci.yml`) runs the `api` job only on changes under `api/**` and the `web` job only on `web/**` (both on workflow changes). The api job runs uv directly on the runner (Testcontainers uses the runner's Docker) and sets `COOKIE_SECURE=false`.
 
 ## Architecture
 
@@ -50,7 +47,7 @@ CI (`.github/workflows/ci.yml`) runs the `api` job only on changes under `api/**
 - **Settings.** `app/settings.py` uses pydantic-settings reading `api/.env`; access through the cached `get_settings()`.
 - **Auth model (planned).** Google OAuth via Authlib, only `ALLOWED_EMAIL` may log in. All routes except `/api/health` and `/api/auth/*` require `require_user`. The Google refresh token is stored Fernet-encrypted in `GoogleCredential(id=1)`. The only Drive scope allowed is `drive.file`; never request broader Drive access.
 - **Drive (planned).** Only the backend talks to Drive, through a `DriveClient` Protocol so tests inject a fake (`fake_drive` fixture). `DriveAuthError` maps to `401 {"detail": "google_reauth_required"}`, which the frontend turns into a "reconnect Google" button. CV uploads are validated (PDF, ≤ 4 MB) before any Drive call.
-- **Test DB (planned).** Tests run against real Postgres via `TEST_DATABASE_URL`: `create_all` once per session, `TRUNCATE ... RESTART IDENTITY CASCADE` before each test, `get_session` overridden.
+- **Test DB.** `tests/conftest.py` starts `postgres:16` via Testcontainers once per session and runs `create_all` (models must be imported before that); fixtures: `engine`, `session` (`TRUNCATE ... RESTART IDENTITY CASCADE` of all tables first), `client` (`get_session` overridden with that session). `app/db.py` holds the module-level `engine` and `get_session()`.
 - **Frontend API access.** All requests go through `apiFetch` in `web/src/api/client.ts` (includes credentials, throws `ApiError{status, detail}`). Types are planned to be generated from the backend OpenAPI (`npm run gen:api` → `src/api/schema.d.ts`).
 
 The plan's "Review Focus" section lists the edge cases that must have tests (duplicate offer URL → 409 with `existing_offer_id`, Google reauth, Polish characters and `/` in CV filenames, upload rejection before Drive, kanban rollback on failed drag).

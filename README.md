@@ -16,23 +16,18 @@ docs/   specyfikacja i plan
 
 ## Wymagania
 
-- Python 3.12 i [uv](https://docs.astral.sh/uv/)
+- Docker (Postgres, backend z Pythonem 3.12 i uv w kontenerze, Testcontainers w testach)
 - Node.js 22
-- Docker (lokalny Postgres)
 
 ## Uruchomienie lokalne
 
 ```bash
-# 1. Baza danych
+# 1. Baza danych i backend  →  http://localhost:8000/api/docs
 cd api
-docker compose up -d
 cp .env.example .env
+docker compose up -d
 
-# 2. Backend  →  http://localhost:8000/docs
-uv sync
-uv run fastapi dev app/main.py
-
-# 3. Frontend  →  http://localhost:5173  (w drugim terminalu)
+# 2. Frontend  →  http://localhost:5173  (w drugim terminalu)
 cd web
 npm install
 npm run dev
@@ -43,7 +38,7 @@ Frontend przekierowuje `/api/*` na `localhost:8000`, więc w przeglądarce wszys
 ## Testy
 
 ```bash
-cd api && uv run pytest
+cd api && docker compose run --rm api uv run pytest   # Postgres startuje przez Testcontainers
 cd web && npm test
 ```
 

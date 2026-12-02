@@ -9,7 +9,31 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+
+  api:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    working_dir: /app
+    command: uv run fastapi dev app/main.py --host 0.0.0.0
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://jobdeck:jobdeck@db:5432/jobdeck
+      COOKIE_SECURE: "false"
+      UV_LINK_MODE: copy
+      UV_PROJECT_ENVIRONMENT: /venv
+      WATCHFILES_FORCE_POLLING: "true"
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - venv:/venv
+      - uv-cache:/root/.cache/uv
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - db
 
 volumes:
   pgdata:
+  venv:
+  uv-cache:
