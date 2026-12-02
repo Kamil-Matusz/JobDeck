@@ -1,6 +1,9 @@
+name: jobdeck
+
 services:
   db:
     image: postgres:16
+    container_name: jobdeck-db
     environment:
       POSTGRES_USER: jobdeck
       POSTGRES_PASSWORD: jobdeck
@@ -12,6 +15,7 @@ services:
 
   api:
     image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    container_name: jobdeck-api
     working_dir: /app
     command: uv run fastapi dev app/main.py --host 0.0.0.0
     ports:
