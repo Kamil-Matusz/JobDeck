@@ -1,0 +1,97 @@
+from unittest.mock import MagicMock
+
+import httplib2
+import pytest
+from google.auth.exceptions import RefreshError
+from googleapiclient.errors import HttpError
+from sqlmodel import Session
+
+from app.drive.client import (
+    DriveAuthError,
+    DriveFile,
+    GoogleDriveClient,
+    sanitize_filename,
+)
+from app.drive.deps import get_drive_client
+
+
+def test_sanitize_filename_keeps_polish_and_replaces_slash():
+    assert sanitize_filename("CV Łódź/Backend") == "CV Łódź-Backend.pdf"
+    assert sanitize_filename("cv.pdf") == "cv.pdf"
+    assert sanitize_filename("  a\\b.PDF ") == "a-b.PDF"
+
+
+def test_ensure_folder_path_reuses_existing():
+    service = MagicMock()
+    files = service.files.return_value
+    files.list.return_value.execute.side_effect = [
+        {"files": [{"id": "A"}]},
+        {"files": [{"id": "B"}]},
+    ]
+
+    assert GoogleDriveClient(service).ensure_folder_path("JobDeck/CV") == "B"
+    files.create.assert_not_called()
+    second_query = files.list.call_args_list[1].kwargs["q"]
+    assert "name = 'CV'" in second_query
+    assert "'A' in parents" in second_query
+
+
+def test_ensure_folder_path_creates_missing():
+    service = MagicMock()
+    files = service.files.return_value
+    files.list.return_value.execute.return_value = {"files": []}
+    files.create.return_value.execute.side_effect = [{"id": "A"}, {"id": "B"}]
+
+    assert GoogleDriveClient(service).ensure_folder_path("JobDeck/CV") == "B"
+    assert files.create.call_count == 2
+    second_body = files.create.call_args_list[1].kwargs["body"]
+    assert second_body["name"] == "CV"
+    assert second_body["parents"] == ["A"]
+    assert second_body["mimeType"] == "application/vnd.google-apps.folder"
+
+
+def test_upload_pdf_returns_drive_file():
+    service = MagicMock()
+    files = service.files.return_value
+    files.create.return_value.execute.return_value = {
+        "id": "F",
+        "name": "cv.pdf",
+        "webViewLink": "https://drive/x",
+    }
+
+    result = GoogleDriveClient(service).upload_pdf("B", "cv.pdf", b"%PDF-1.4")
+
+    assert result == DriveFile(id="F", name="cv.pdf", web_view_link="https://drive/x")
+    kwargs = files.create.call_args.kwargs
+    assert kwargs["fields"] == "id,name,webViewLink"
+    assert kwargs["body"] == {"name": "cv.pdf", "parents": ["B"]}
+    assert kwargs["media_body"].mimetype() == "application/pdf"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RefreshError("invalid_grant"),
+        HttpError(httplib2.Response({"status": 401}), b""),
+    ],
+)
+def test_refresh_error_becomes_drive_auth_error(error):
+    service = MagicMock()
+    service.files.return_value.list.return_value.execute.side_effect = error
+
+    with pytest.raises(DriveAuthError):
+        GoogleDriveClient(service).ensure_folder_path("JobDeck/CV")
+
+
+def test_other_http_error_is_not_auth_error():
+    service = MagicMock()
+    error = HttpError(httplib2.Response({"status": 500}), b"")
+    service.files.return_value.list.return_value.execute.side_effect = error
+
+    with pytest.raises(HttpError):
+        GoogleDriveClient(service).ensure_folder_path("JobDeck/CV")
+
+
+def test_get_drive_client_without_credential_raises(session: Session):
+    with pytest.raises(DriveAuthError):
+        get_drive_client(session)
