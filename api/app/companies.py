@@ -1,24 +1,12 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from app.db import get_session
+from app.db import SessionDep
 from app.models import Company, Offer
 from app.schemas import CompanyCreate, CompanyRead, CompanyUpdate
 
 router = APIRouter(prefix="/companies", tags=["companies"])
-
-SessionDep = Annotated[Session, Depends(get_session)]
-
-
-def _to_db(data: BaseModel, **kwargs) -> dict:
-    values = data.model_dump(**kwargs)
-    if values.get("careers_url") is not None:
-        values["careers_url"] = str(values["careers_url"])
-    return values
 
 
 def _offers_count(session: Session, company_id: int) -> int:
@@ -57,7 +45,7 @@ def list_companies(session: SessionDep) -> list[CompanyRead]:
 
 @router.post("", status_code=201)
 def create_company(data: CompanyCreate, session: SessionDep) -> CompanyRead:
-    company = Company(**_to_db(data))
+    company = Company(**data.model_dump())
     session.add(company)
     _commit_or_409(session)
     session.refresh(company)
@@ -67,7 +55,7 @@ def create_company(data: CompanyCreate, session: SessionDep) -> CompanyRead:
 @router.patch("/{company_id}")
 def update_company(company_id: int, data: CompanyUpdate, session: SessionDep) -> CompanyRead:
     company = _get_or_404(session, company_id)
-    company.sqlmodel_update(_to_db(data, exclude_unset=True))
+    company.sqlmodel_update(data.model_dump(exclude_unset=True))
     session.add(company)
     _commit_or_409(session)
     session.refresh(company)

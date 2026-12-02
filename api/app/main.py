@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import companies
+from app import companies, offers
 from app.settings import get_settings
 
 
@@ -26,7 +26,9 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     api.include_router(companies.router)
+    api.include_router(offers.router)
     app.include_router(api)
+    app.add_exception_handler(offers.OfferExistsError, offers.offer_exists_handler)
     return app
 
 
