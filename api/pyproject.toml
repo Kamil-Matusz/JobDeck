@@ -1,0 +1,39 @@
+[project]
+name = "jobdeck-api"
+version = "0.1.0"
+description = "JobDeck backend: FastAPI + SQLModel + PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "sqlmodel>=0.0.22",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pydantic-settings>=2.6",
+    "authlib>=1.3",
+    "itsdangerous>=2.2",
+    "google-api-python-client>=2.150",
+    "google-auth>=2.36",
+    "cryptography>=43",
+    "python-multipart>=0.0.12",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.27",
+    "ruff>=0.8",
+]
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
