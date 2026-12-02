@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "fastapi-templates": {
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "computedHash": "ff45d61c054d67cf62da1b1ce0107ac8185cf5061e80bbf38ac6156f4a5d0542",
+      "skillPath": "plugins/api-scaffolding/skills/fastapi-templates/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "python-code-style": {
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "computedHash": "ac7538b1ccb0e4b1cbcccfe883ff3d5e004e138af1b6830359a81a0400abc71c",
+      "skillPath": "plugins/python-development/skills/python-code-style/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

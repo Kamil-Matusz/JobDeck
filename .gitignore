@@ -19,6 +19,10 @@ dist/
 # Vercel
 .vercel/
 
+# Skille agentów (odtwarzane z skills-lock.json)
+.agents/
+.claude/skills/
+
 # IDE / system
 .idea/
 .vscode/*
