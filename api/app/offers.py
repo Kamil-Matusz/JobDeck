@@ -1,11 +1,12 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from sqlmodel import Session, col, func, or_, select
+from sqlmodel import Session, col, or_, select
 
 from app.db import SessionDep
+from app.documents import document_read
 from app.models import Company, Document, Offer, OfferStatus, StatusChange, utcnow
 from app.schemas import (
-    DocumentRead,
+    CvUpdate,
     OfferCreate,
     OfferDetail,
     OfferExists,
@@ -54,11 +55,6 @@ def _read(session: Session, offer: Offer) -> OfferRead:
     return OfferRead(**offer.model_dump(), company_name=company.name)
 
 
-def _document_read(session: Session, document: Document) -> DocumentRead:
-    count = session.exec(select(func.count()).where(Offer.cv_document_id == document.id)).one()
-    return DocumentRead(**document.model_dump(), offers_count=count)
-
-
 def _detail(session: Session, offer: Offer) -> OfferDetail:
     history = session.exec(
         select(StatusChange)
@@ -69,7 +65,7 @@ def _detail(session: Session, offer: Offer) -> OfferDetail:
     return OfferDetail(
         **_read(session, offer).model_dump(),
         history=[StatusChangeRead(**h.model_dump()) for h in history],
-        cv=_document_read(session, document) if document else None,
+        cv=document_read(session, document) if document else None,
     )
 
 
@@ -141,6 +137,18 @@ def change_status(offer_id: int, data: StatusUpdate, session: SessionDep) -> Off
         offer.applied_at = utcnow()
     offer.status = data.status
     return _save(session, offer)
+
+
+@router.put("/{offer_id}/cv")
+def set_offer_cv(offer_id: int, data: CvUpdate, session: SessionDep) -> OfferDetail:
+    offer = _get_or_404(session, offer_id)
+    if data.document_id is not None and session.get(Document, data.document_id) is None:
+        raise HTTPException(404, "document_not_found")
+    offer.cv_document_id = data.document_id
+    session.add(offer)
+    session.commit()
+    session.refresh(offer)
+    return _detail(session, offer)
 
 
 @router.delete("/{offer_id}", status_code=204)

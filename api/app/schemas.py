@@ -85,6 +85,10 @@ class DocumentRead(BaseModel):
     offers_count: int
 
 
+class CvUpdate(BaseModel):
+    document_id: int | None
+
+
 class OfferDetail(OfferRead):
     history: list[StatusChangeRead]
     cv: DocumentRead | None

@@ -2,6 +2,7 @@ from unittest.mock import MagicMock
 
 import httplib2
 import pytest
+from cryptography.fernet import Fernet
 from google.auth.exceptions import RefreshError
 from googleapiclient.errors import HttpError
 from sqlmodel import Session
@@ -13,6 +14,7 @@ from app.drive.client import (
     sanitize_filename,
 )
 from app.drive.deps import get_drive_client
+from app.models import GoogleCredential
 
 
 def test_sanitize_filename_keeps_polish_and_replaces_slash():
@@ -93,5 +95,14 @@ def test_other_http_error_is_not_auth_error():
 
 
 def test_get_drive_client_without_credential_raises(session: Session):
+    with pytest.raises(DriveAuthError):
+        get_drive_client(session)
+
+
+def test_get_drive_client_with_undecryptable_token_raises(session: Session):
+    foreign = Fernet(Fernet.generate_key()).encrypt(b"rt-123").decode()
+    session.add(GoogleCredential(email="ja@example.com", refresh_token=foreign))
+    session.commit()
+
     with pytest.raises(DriveAuthError):
         get_drive_client(session)

@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 
 import pytest
 from cryptography.fernet import Fernet
@@ -11,6 +12,8 @@ from testcontainers.community.postgres import PostgresContainer
 import app.models  # noqa: F401
 from app.auth.deps import require_user
 from app.db import get_session
+from app.drive.client import DriveFile
+from app.drive.deps import get_drive_client
 from app.main import create_app
 from app.settings import Settings, get_settings
 
@@ -65,3 +68,35 @@ def auth_client(api_app: FastAPI) -> Iterator[TestClient]:
     api_app.dependency_overrides[require_user] = lambda: ALLOWED_EMAIL
     with TestClient(api_app) as c:
         yield c
+
+
+@dataclass
+class Upload:
+    folder_path: str
+    name: str
+    data: bytes
+
+
+@dataclass
+class FakeDriveClient:
+    uploads: list[Upload] = field(default_factory=list)
+    error: Exception | None = None
+
+    def ensure_folder_path(self, path: str) -> str:
+        if self.error:
+            raise self.error
+        return path
+
+    def upload_pdf(self, folder_id: str, name: str, data: bytes) -> DriveFile:
+        if self.error:
+            raise self.error
+        self.uploads.append(Upload(folder_path=folder_id, name=name, data=data))
+        n = len(self.uploads)
+        return DriveFile(id=f"file-{n}", name=name, web_view_link=f"https://drive/{n}")
+
+
+@pytest.fixture
+def fake_drive(api_app: FastAPI) -> FakeDriveClient:
+    drive = FakeDriveClient()
+    api_app.dependency_overrides[get_drive_client] = lambda: drive
+    return drive

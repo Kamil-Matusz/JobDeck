@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import companies, offers
+from app import companies, documents, offers
 from app.auth import router as auth
 from app.auth.deps import require_user
+from app.drive.client import DriveAuthError
 from app.settings import get_settings
 
 
@@ -31,8 +32,10 @@ def create_app() -> FastAPI:
     api.include_router(auth.router)
     api.include_router(companies.router, dependencies=protected)
     api.include_router(offers.router, dependencies=protected)
+    api.include_router(documents.router, dependencies=protected)
     app.include_router(api)
     app.add_exception_handler(offers.OfferExistsError, offers.offer_exists_handler)
+    app.add_exception_handler(DriveAuthError, documents.drive_auth_handler)
     return app
 
 
