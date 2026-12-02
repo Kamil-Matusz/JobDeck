@@ -6,6 +6,7 @@ from sqlalchemy import Engine, text
 from sqlmodel import Session, SQLModel, create_engine
 from testcontainers.community.postgres import PostgresContainer
 
+import app.models  # noqa: F401
 from app.db import get_session
 from app.main import create_app
 

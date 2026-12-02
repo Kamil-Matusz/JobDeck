@@ -24,6 +24,8 @@ docker compose run --rm api uv run pytest                                  # all
 docker compose run --rm api uv run pytest tests/test_health.py::test_health -v   # single test
 docker compose run --rm api sh -c "uv run ruff check . && uv run ruff format --check ."  # lint (CI runs both)
 docker compose run --rm api uv add <pkg>                                   # dependencies (updates pyproject.toml/uv.lock)
+docker compose run --rm api uv run alembic revision --autogenerate -m "msg" # new migration (then ruff format + check it)
+docker compose run --rm api uv run alembic upgrade head                    # apply migrations to the dev db
 ```
 The `api` service mounts the Docker socket so Testcontainers can start sibling containers (reached via `host.docker.internal`); `.venv` lives in the `venv` volume.
 
