@@ -1,6 +1,7 @@
 from fastapi import APIRouter, FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
+from app import companies
 from app.settings import get_settings
 
 
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    api.include_router(companies.router)
     app.include_router(api)
     return app
 
