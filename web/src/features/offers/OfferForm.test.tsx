@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CompanyRead } from '@/api/hooks'
 import { server } from '@/test/msw'
 import { renderWithQuery } from '@/test/render'
@@ -95,5 +95,26 @@ describe('OfferForm', () => {
 
     expect(await screen.findByText('Ta oferta już jest na liście')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Pokaż ofertę' })).toHaveAttribute('href', '?offer=7')
+  })
+
+  it('opens the existing offer in place instead of reloading the page', async () => {
+    mockCompanies([company(1, 'Acme')])
+    server.use(
+      http.post('/api/offers', () =>
+        HttpResponse.json({ detail: 'offer_exists', existing_offer_id: 7 }, { status: 409 }),
+      ),
+    )
+    const onOpenOffer = vi.fn()
+    renderWithQuery(<OfferForm onOpenOffer={onOpenOffer} />)
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Firma'),
+      await screen.findByRole('option', { name: 'Acme' }),
+    )
+    await fillOffer('Backend Developer', 'https://acme.pl/praca/7')
+    await userEvent.click(await screen.findByRole('link', { name: 'Pokaż ofertę' }))
+
+    expect(onOpenOffer).toHaveBeenCalledWith(7)
+    expect(window.location.search).toBe('')
   })
 })

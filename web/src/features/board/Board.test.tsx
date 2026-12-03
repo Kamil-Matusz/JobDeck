@@ -1,5 +1,6 @@
 import type { DragEndEvent } from '@dnd-kit/core'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OfferRead, OfferStatus } from '@/api/hooks'
@@ -24,6 +25,13 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
 
 function drop(offerId: number, to: OfferStatus) {
   act(() => onDragEnd?.({ active: { id: offerId }, over: { id: to } } as DragEndEvent))
+}
+
+function touch(type: string, clientX: number, clientY: number) {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  const touches = [{ clientX, clientY }]
+  Object.defineProperties(event, { touches: { value: touches }, changedTouches: { value: touches } })
+  return event
 }
 
 function column(name: string) {
@@ -88,5 +96,98 @@ describe('Board', () => {
     expect(finished).not.toHaveAttribute('open')
     expect(within(finished).getByRole('region', { name: 'Odrzucone' })).toHaveTextContent('Odpadło')
     expect(within(finished).getByRole('region', { name: 'Wycofane' })).toBeInTheDocument()
+  })
+
+  it('keeps a touch drag alive when the browser cancels the pointer to scroll', async () => {
+    mockOffers([offer({ id: 1, title: 'Frontend Developer', status: 'saved' })], 200)
+    renderWithQuery(<Board />)
+    const card = (await screen.findByText('Frontend Developer')).closest('[aria-roledescription]')!
+
+    // Order of events on a phone: pointerdown, then touchstart; after the hold the browser
+    // starts panning (touch-action allows it) and fires pointercancel.
+    fireEvent.pointerDown(card, { isPrimary: true, button: 0, clientX: 10, clientY: 10 })
+    fireEvent(card, touch('touchstart', 10, 10))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    fireEvent.pointerCancel(document)
+    fireEvent(card, touch('touchmove', 12, 40))
+
+    // dnd-kit marks the card aria-pressed only while it is being dragged
+    expect(card).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('rolls back only the failed card when two drags overlap', async () => {
+    const offers = [
+      offer({ id: 1, title: 'Pierwsza', status: 'saved' }),
+      offer({ id: 2, title: 'Druga', status: 'saved' }),
+    ]
+    let release!: () => void
+    const secondSaved = new Promise<void>((resolve) => (release = resolve))
+    server.use(
+      http.get('/api/offers', () => HttpResponse.json(offers)),
+      http.patch('/api/offers/1/status', () => HttpResponse.json({ detail: 'boom' }, { status: 500 })),
+      http.patch('/api/offers/2/status', async () => {
+        await secondSaved
+        offers[1] = { ...offers[1], status: 'applied' }
+        return HttpResponse.json(offers[1])
+      }),
+    )
+    renderWithQuery(<Board />)
+    await screen.findByText('Pierwsza')
+
+    drop(1, 'applied')
+    drop(2, 'applied')
+
+    await waitFor(() => expect(within(column('Zapisane')).getByText('Pierwsza')).toBeInTheDocument())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(within(column('Wysłane')).getByText('Druga')).toBeInTheDocument()
+
+    release()
+    await waitFor(() => expect(within(column('Wysłane')).getByText('Druga')).toBeInTheDocument())
+  })
+
+  it('keeps showing cached cards when a background refresh fails', async () => {
+    let calls = 0
+    server.use(
+      http.get('/api/offers', () =>
+        ++calls === 1
+          ? HttpResponse.json([offer({ id: 1, title: 'Frontend Developer', status: 'saved' })])
+          : HttpResponse.json({ detail: 'boom' }, { status: 500 }),
+      ),
+      http.patch('/api/offers/1/status', () => HttpResponse.json({ detail: 'boom' }, { status: 500 })),
+    )
+    renderWithQuery(<Board />)
+    await screen.findByText('Frontend Developer')
+
+    drop(1, 'applied')
+
+    expect(await screen.findByText('Nie udało się odświeżyć ofert')).toBeInTheDocument()
+    expect(within(column('Zapisane')).getByText('Frontend Developer')).toBeInTheDocument()
+  })
+
+  it('lets a keyboard user pick up a card with Space and announces it in Polish', async () => {
+    mockOffers([offer({ id: 1, title: 'Frontend Developer', status: 'saved' })], 200)
+    renderWithQuery(<Board />)
+    const card = (await screen.findByText('Frontend Developer')).closest('[aria-roledescription]')!
+
+    ;(card as HTMLElement).focus()
+    await userEvent.keyboard(' ')
+
+    expect(card).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText(/Podniesiono ofertę Frontend Developer/)).toBeInTheDocument()
+  })
+
+  it('opens the finished section while a card is dragged so it can be dropped there', async () => {
+    mockOffers([offer({ id: 1, title: 'Frontend Developer', status: 'saved' })], 200)
+    renderWithQuery(<Board />)
+    const card = (await screen.findByText('Frontend Developer')).closest('[aria-roledescription]')!
+    const finished = screen.getByText(/Zakończone/).closest('details')!
+    expect(finished).not.toHaveAttribute('open')
+
+    ;(card as HTMLElement).focus()
+    await userEvent.keyboard(' ')
+    expect(finished).toHaveAttribute('open')
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(finished).not.toHaveAttribute('open'))
   })
 })

@@ -8,7 +8,12 @@ import { CompanyForm } from '@/features/companies/CompanyForm'
 
 const NEW_COMPANY = 'new'
 
-export function OfferForm({ onCreated }: { onCreated?: (offer: OfferRead) => void }) {
+type Props = {
+  onCreated?: (offer: OfferRead) => void
+  onOpenOffer?: (id: number) => void
+}
+
+export function OfferForm({ onCreated, onOpenOffer }: Props) {
   const formId = useId()
   const companyFieldId = useId()
   const titleId = useId()
@@ -83,7 +88,7 @@ export function OfferForm({ onCreated }: { onCreated?: (offer: OfferRead) => voi
             onChange={(e) => setUrl(e.target.value)}
           />
         </div>
-        {createOffer.error && <OfferError error={createOffer.error} />}
+        {createOffer.error && <OfferError error={createOffer.error} onOpenOffer={onOpenOffer} />}
         <Button type="submit" disabled={!companyChosen || createOffer.isPending}>
           Dodaj ofertę
         </Button>
@@ -92,7 +97,7 @@ export function OfferForm({ onCreated }: { onCreated?: (offer: OfferRead) => voi
   )
 }
 
-function OfferError({ error }: { error: Error }) {
+function OfferError({ error, onOpenOffer }: { error: Error; onOpenOffer?: (id: number) => void }) {
   const existingId = error instanceof ApiError && error.status === 409 ? existingOfferId(error) : null
 
   if (existingId === null) {
@@ -105,7 +110,15 @@ function OfferError({ error }: { error: Error }) {
   return (
     <p role="alert" className="text-sm text-ink">
       Ta oferta już jest na liście{' '}
-      <a href={`?offer=${existingId}`} className="font-medium underline underline-offset-4">
+      <a
+        href={`?offer=${existingId}`}
+        onClick={(e) => {
+          if (!onOpenOffer) return
+          e.preventDefault()
+          onOpenOffer(existingId)
+        }}
+        className="font-medium underline underline-offset-4"
+      >
         Pokaż ofertę
       </a>
     </p>

@@ -102,25 +102,39 @@ export function useCreateOffer() {
 
 export function useMoveOffer() {
   const queryClient = useQueryClient()
+  const queryKey = ['offers']
+
+  function setStatus(id: number, status: OfferStatus) {
+    queryClient.setQueriesData<OfferRead[]>({ queryKey }, (offers) =>
+      offers ? moveOffer(offers, id, status) : offers,
+    )
+  }
+
   return useMutation({
+    mutationKey: ['moveOffer'],
     mutationFn: ({ id, status }: { id: number; status: OfferStatus }) =>
       apiFetch<OfferRead>(`/api/offers/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       }),
     onMutate: async ({ id, status }) => {
-      await queryClient.cancelQueries({ queryKey: ['offers'] })
-      const previous = queryClient.getQueriesData<OfferRead[]>({ queryKey: ['offers'] })
-      queryClient.setQueriesData<OfferRead[]>({ queryKey: ['offers'] }, (offers) =>
-        offers ? moveOffer(offers, id, status) : offers,
-      )
-      return { previous }
+      await queryClient.cancelQueries({ queryKey })
+      const from = queryClient
+        .getQueriesData<OfferRead[]>({ queryKey })
+        .flatMap(([, offers]) => offers ?? [])
+        .find((o) => o.id === id)?.status
+      setStatus(id, status)
+      return { from }
     },
-    onError: (_error, _vars, context) => {
-      for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data)
+    onError: (_error, { id }, context) => {
+      if (context?.from) setStatus(id, context.from)
       toast.error('Nie udało się zmienić statusu')
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['offers'] }),
+    onSettled: () => {
+      // Refetching while another move is still in flight would undo its optimistic update.
+      if (queryClient.isMutating({ mutationKey: ['moveOffer'] }) > 1) return
+      return queryClient.invalidateQueries({ queryKey })
+    },
   })
 }
 

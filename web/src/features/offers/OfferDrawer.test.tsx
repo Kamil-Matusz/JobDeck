@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { OfferDetail } from '@/api/hooks'
 import { server } from '@/test/msw'
@@ -40,6 +41,13 @@ describe('OfferDrawer', () => {
     expect(entries).toEqual(['Zapisane', 'Zapisane → Wysłane', 'Wysłane → Rozmowa HR'])
   })
 
+  it('has a Polish close button', async () => {
+    mockOffer(detail())
+    renderWithQuery(<OfferDrawer offerId={1} onClose={() => {}} />)
+
+    expect(await screen.findByRole('button', { name: 'Zamknij' })).toBeInTheDocument()
+  })
+
   it('links to the original offer', async () => {
     mockOffer(detail())
     renderWithQuery(<OfferDrawer offerId={1} onClose={() => {}} />)
@@ -66,5 +74,28 @@ describe('OfferDrawer', () => {
     await userEvent.tab()
 
     await expect.poll(() => sent).toEqual([{ notes: 'Rozmowa w piątek' }])
+  })
+
+  it('saves notes when the drawer is closed with Escape while typing', async () => {
+    mockOffer(detail())
+    const sent: unknown[] = []
+    server.use(
+      http.patch('/api/offers/1', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json(offer({ id: 1 }))
+      }),
+    )
+    function Harness() {
+      const [offerId, setOfferId] = useState<number | null>(1)
+      return <OfferDrawer offerId={offerId} onClose={() => setOfferId(null)} />
+    }
+    renderWithQuery(<Harness />)
+
+    const notes = await screen.findByLabelText('Notatki')
+    await userEvent.clear(notes)
+    await userEvent.type(notes, 'Oddzwonić{Escape}')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await expect.poll(() => sent).toEqual([{ notes: 'Oddzwonić' }])
   })
 })

@@ -1,10 +1,14 @@
 import {
+  type Announcements,
   DndContext,
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
-  PointerSensor,
+  KeyboardSensor,
+  MeasuringStrategy,
+  MouseSensor,
   TouchSensor,
+  type UniqueIdentifier,
   useDraggable,
   useDroppable,
   useSensor,
@@ -18,43 +22,70 @@ import { STATUS_LABELS } from '@/lib/status'
 
 const ACTIVE: OfferStatus[] = ['saved', 'applied', 'hr_interview', 'tech_interview', 'offer']
 const FINISHED: OfferStatus[] = ['rejected', 'withdrawn']
-const activationConstraint = { delay: 200, tolerance: 5 }
+// PointerSensor would claim touches too and lose them to the browser pan (pointercancel).
+const touchActivation = { delay: 200, tolerance: 5 }
+// Enter is left free to open the offer details.
+const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
+// Columns inside "Zakończone" only get a size once it opens mid-drag.
+const measuring = { droppable: { strategy: MeasuringStrategy.Always } }
+
+const screenReaderInstructions = {
+  draggable:
+    'Spacja podnosi ofertę. Strzałki przesuwają ją między kolumnami, spacja upuszcza, Escape anuluje. Enter otwiera szczegóły.',
+}
+
+function announcements(titleOf: (id: UniqueIdentifier) => string): Announcements {
+  const column = (id: UniqueIdentifier) => STATUS_LABELS[id as OfferStatus]
+  return {
+    onDragStart: ({ active }) => `Podniesiono ofertę ${titleOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `Oferta ${titleOf(active.id)} nad kolumną ${column(over.id)}.`
+        : `Oferta ${titleOf(active.id)} poza kolumnami.`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `Upuszczono ofertę ${titleOf(active.id)} w kolumnie ${column(over.id)}.`
+        : `Upuszczono ofertę ${titleOf(active.id)}.`,
+    onDragCancel: ({ active }) => `Anulowano przenoszenie oferty ${titleOf(active.id)}.`,
+  }
+}
 
 export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   const offers = useOffers()
   const moveOffer = useMoveOffer()
   const [dragged, setDragged] = useState<OfferRead | null>(null)
+  const [finishedOpen, setFinishedOpen] = useState(false)
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint }),
-    useSensor(TouchSensor, { activationConstraint }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: touchActivation }),
+    useSensor(KeyboardSensor, { keyboardCodes }),
   )
 
-  if (offers.isPending) {
-    return (
+  if (!offers.data) {
+    return offers.isError ? (
+      <p role="alert" className="text-sm text-destructive">
+        Nie udało się wczytać ofert
+      </p>
+    ) : (
       <p role="status" className="text-sm text-muted-foreground">
         Ładowanie…
       </p>
     )
   }
-  if (offers.isError) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        Nie udało się wczytać ofert
-      </p>
-    )
-  }
 
-  const groups = groupByStatus(offers.data)
+  const data = offers.data
+  const groups = groupByStatus(data)
   const finishedCount = FINISHED.reduce((n, s) => n + groups[s].length, 0)
+  const titleOf = (id: UniqueIdentifier) => data.find((o) => o.id === id)?.title ?? ''
 
   function onDragStart({ active }: DragStartEvent) {
-    setDragged(offers.data?.find((o) => o.id === active.id) ?? null)
+    setDragged(data.find((o) => o.id === active.id) ?? null)
   }
 
   function onDragEnd({ active, over }: DragEndEvent) {
     setDragged(null)
     if (!over) return
-    const offer = offers.data?.find((o) => o.id === Number(active.id))
+    const offer = data.find((o) => o.id === Number(active.id))
     const to = over.id as OfferStatus
     if (!offer || offer.status === to) return
     moveOffer.mutate({ id: offer.id, status: to })
@@ -63,17 +94,28 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   return (
     <DndContext
       sensors={sensors}
+      measuring={measuring}
+      accessibility={{ announcements: announcements(titleOf), screenReaderInstructions }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragged(null)}
     >
       <div className="grid gap-6">
+        {offers.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            Nie udało się odświeżyć ofert
+          </p>
+        )}
         <div className="flex gap-4 overflow-x-auto pb-2">
           {ACTIVE.map((status) => (
             <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
           ))}
         </div>
-        <details className="group rounded-2xl border border-hairline">
+        <details
+          open={finishedOpen || dragged !== null}
+          onToggle={(e) => dragged === null && setFinishedOpen(e.currentTarget.open)}
+          className="group rounded-2xl border border-hairline"
+        >
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink">
             Zakończone ({finishedCount})
           </summary>
@@ -91,7 +133,15 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
 
 type OnOpen = ((id: number) => void) | undefined
 
-function Column({ status, offers, onOpen }: { status: OfferStatus; offers: OfferRead[]; onOpen: OnOpen }) {
+function Column({
+  status,
+  offers,
+  onOpen,
+}: {
+  status: OfferStatus
+  offers: OfferRead[]
+  onOpen: OnOpen
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   const label = STATUS_LABELS[status]
 
@@ -124,7 +174,10 @@ function Card({ offer, onOpen }: { offer: OfferRead; onOpen: OnOpen }) {
       {...listeners}
       {...attributes}
       onClick={() => onOpen?.(offer.id)}
-      onKeyDown={(e) => e.key === 'Enter' && onOpen?.(offer.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !isDragging) onOpen?.(offer.id)
+        else listeners?.onKeyDown?.(e)
+      }}
       className="touch-manipulation rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <CardBody offer={offer} className={cn(isDragging && 'opacity-40')} />

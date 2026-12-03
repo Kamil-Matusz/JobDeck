@@ -8,7 +8,6 @@ const MAX_CV_BYTES = 4 * 1024 * 1024
 
 export function CvPicker({ offerId, currentId }: { offerId: number; currentId: number | null }) {
   const selectId = useId()
-  const uploadId = useId()
   const [tooLarge, setTooLarge] = useState(false)
   const documents = useDocuments()
   const upload = useUploadDocument()
@@ -19,10 +18,17 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    setCv.reset()
     setTooLarge(file.size > MAX_CV_BYTES)
     if (file.size > MAX_CV_BYTES) return
     const document = await upload.mutateAsync(file)
     await setCv.mutateAsync(document.id)
+  }
+
+  function onSelect(value: string) {
+    upload.reset()
+    setTooLarge(false)
+    setCv.mutate(value ? Number(value) : null)
   }
 
   return (
@@ -35,7 +41,7 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
           id={selectId}
           value={currentId ?? ''}
           disabled={busy}
-          onChange={(e) => setCv.mutate(e.target.value ? Number(e.target.value) : null)}
+          onChange={(e) => onSelect(e.target.value)}
         >
           <option value="">Brak CV</option>
           {documents.data?.map((d) => (
@@ -46,19 +52,18 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
         </NativeSelect>
       </div>
       <div>
-        <Button asChild variant="outline" size="sm" disabled={busy}>
-          <label htmlFor={uploadId} className="cursor-pointer">
+        <Button asChild variant="outline" size="sm">
+          <label className="cursor-pointer has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50">
             {upload.isPending ? 'Wgrywanie…' : 'Wgraj nowe CV'}
+            <input
+              type="file"
+              accept="application/pdf"
+              className="sr-only"
+              disabled={busy}
+              onChange={(e) => onFile(e).catch(() => {})}
+            />
           </label>
         </Button>
-        <input
-          id={uploadId}
-          type="file"
-          accept="application/pdf"
-          className="sr-only"
-          disabled={busy}
-          onChange={(e) => onFile(e).catch(() => {})}
-        />
       </div>
       {tooLarge && (
         <p role="alert" className="text-sm text-destructive">

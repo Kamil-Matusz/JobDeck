@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLogout, useMe } from '@/api/hooks'
 import { Wordmark } from '@/components/Wordmark'
 import { Button } from '@/components/ui/button'
@@ -28,14 +28,26 @@ function readOfferParam() {
   return Number.isInteger(id) && id > 0 ? id : null
 }
 
+// Opening pushes a history entry so the back button/gesture closes the drawer.
 function useOfferParam() {
   const [offerId, setOfferId] = useState(readOfferParam)
 
+  useEffect(() => {
+    const sync = () => setOfferId(readOfferParam())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+
   function openOffer(id: number | null) {
+    if (id === null && window.history.state?.offer) return window.history.back()
     const url = new URL(window.location.href)
-    if (id === null) url.searchParams.delete('offer')
-    else url.searchParams.set('offer', String(id))
-    window.history.replaceState(null, '', url)
+    if (id === null) {
+      url.searchParams.delete('offer')
+      window.history.replaceState(null, '', url)
+    } else {
+      url.searchParams.set('offer', String(id))
+      window.history.pushState({ offer: id }, '', url)
+    }
     setOfferId(id)
   }
 
@@ -72,7 +84,7 @@ function AppShell() {
           <h1 className="font-heading text-5xl leading-[1.1] font-light text-ink sm:text-6xl">
             Twoje rekrutacje
           </h1>
-          <NewOfferDialog />
+          <NewOfferDialog onOpenOffer={openOffer} />
         </div>
         <div className="mt-10 flex gap-2" role="group" aria-label="Widok">
           <Button
@@ -107,7 +119,7 @@ function AppShell() {
   )
 }
 
-function NewOfferDialog() {
+function NewOfferDialog({ onOpenOffer }: { onOpenOffer: (id: number) => void }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -119,7 +131,13 @@ function NewOfferDialog() {
         <DialogHeader>
           <DialogTitle>Nowa oferta</DialogTitle>
         </DialogHeader>
-        <OfferForm onCreated={() => setOpen(false)} />
+        <OfferForm
+          onCreated={() => setOpen(false)}
+          onOpenOffer={(id) => {
+            setOpen(false)
+            onOpenOffer(id)
+          }}
+        />
       </DialogContent>
     </Dialog>
   )

@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { type OfferDetail, useOffer, useUpdateOffer } from '@/api/hooks'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,7 @@ type Props = { offerId: number | null; onClose: () => void }
 export function OfferDrawer({ offerId, onClose }: Props) {
   return (
     <Sheet open={offerId !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         {offerId !== null && <OfferDetails offerId={offerId} />}
       </SheetContent>
     </Sheet>
@@ -77,6 +77,20 @@ function NotesField({ offer }: { offer: OfferDetail }) {
   const id = useId()
   const [notes, setNotes] = useState(offer.notes)
   const update = useUpdateOffer(offer.id)
+  const saved = useRef(offer.notes)
+  const saveRef = useRef(() => {})
+
+  function save() {
+    if (notes === saved.current) return
+    saved.current = notes
+    update.mutate({ notes })
+  }
+
+  useEffect(() => {
+    saveRef.current = save
+  })
+  // Closing the sheet with Escape unmounts the textarea without a blur event.
+  useEffect(() => () => saveRef.current(), [])
 
   return (
     <div className="grid gap-2">
@@ -88,7 +102,7 @@ function NotesField({ offer }: { offer: OfferDetail }) {
         rows={5}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
-        onBlur={() => notes !== offer.notes && update.mutate({ notes })}
+        onBlur={save}
         className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       />
       {update.isError && (
