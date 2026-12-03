@@ -4,8 +4,17 @@ from sqlmodel import Session, col, or_, select
 
 from app.db import SessionDep
 from app.documents import document_read
-from app.models import Company, Document, Offer, OfferStatus, StatusChange, utcnow
+from app.models import (
+    FINISHED_STATUSES,
+    Company,
+    Document,
+    Offer,
+    OfferStatus,
+    StatusChange,
+    utcnow,
+)
 from app.schemas import (
+    ArchiveResult,
     CvUpdate,
     OfferCreate,
     OfferDetail,
@@ -82,8 +91,11 @@ def list_offers(
     status: OfferStatus | None = None,
     company_id: int | None = None,
     q: str | None = None,
+    include_archived: bool = False,
 ) -> list[OfferRead]:
     query = select(Offer, Company.name).join(Company)
+    if not include_archived:
+        query = query.where(col(Offer.archived_at).is_(None))
     if status is not None:
         query = query.where(Offer.status == status)
     if company_id is not None:
@@ -108,6 +120,21 @@ def create_offer(data: OfferCreate, session: SessionDep) -> OfferRead:
     session.flush()
     session.add(StatusChange(offer_id=offer.id, to_status=offer.status))
     return _save(session, offer)
+
+
+@router.post("/archive-finished")
+def archive_finished(session: SessionDep) -> ArchiveResult:
+    offers = session.exec(
+        select(Offer).where(
+            col(Offer.status).in_(FINISHED_STATUSES), col(Offer.archived_at).is_(None)
+        )
+    ).all()
+    now = utcnow()
+    for offer in offers:
+        offer.archived_at = now
+        session.add(offer)
+    session.commit()
+    return ArchiveResult(archived=len(offers))
 
 
 @router.get("/{offer_id}")
@@ -135,7 +162,26 @@ def change_status(offer_id: int, data: StatusUpdate, session: SessionDep) -> Off
     session.add(StatusChange(offer_id=offer.id, from_status=offer.status, to_status=data.status))
     if data.status == OfferStatus.applied and offer.applied_at is None:
         offer.applied_at = utcnow()
+    if data.status not in FINISHED_STATUSES:
+        offer.archived_at = None
     offer.status = data.status
+    return _save(session, offer)
+
+
+@router.post("/{offer_id}/archive")
+def archive_offer(offer_id: int, session: SessionDep) -> OfferRead:
+    offer = _get_or_404(session, offer_id)
+    if offer.status not in FINISHED_STATUSES:
+        raise HTTPException(409, "offer_not_finished")
+    if offer.archived_at is None:
+        offer.archived_at = utcnow()
+    return _save(session, offer)
+
+
+@router.post("/{offer_id}/unarchive")
+def unarchive_offer(offer_id: int, session: SessionDep) -> OfferRead:
+    offer = _get_or_404(session, offer_id)
+    offer.archived_at = None
     return _save(session, offer)
 
 

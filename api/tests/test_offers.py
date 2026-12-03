@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlmodel import select
 
 from app.models import StatusChange
@@ -164,3 +166,90 @@ def test_unknown_offer_404(auth_client):
     assert auth_client.patch("/api/offers/999", json={"notes": "x"}).status_code == 404
     assert set_status(auth_client, 999, "applied").status_code == 404
     assert auth_client.delete("/api/offers/999").status_code == 404
+
+
+def archive(auth_client, offer_id):
+    return auth_client.post(f"/api/offers/{offer_id}/archive")
+
+
+def test_archive_finished_offer(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, o["id"], "rejected")
+    r = archive(auth_client, o["id"])
+    assert r.status_code == 200
+    assert datetime.fromisoformat(r.json()["archived_at"]).tzinfo is not None
+    assert r.json()["status"] == "rejected"
+
+
+def test_archive_active_offer_409(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, o["id"], "applied")
+    r = archive(auth_client, o["id"])
+    assert r.status_code == 409
+    assert r.json()["detail"] == "offer_not_finished"
+    assert auth_client.get(f"/api/offers/{o['id']}").json()["archived_at"] is None
+
+
+def test_archive_twice_keeps_timestamp(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, o["id"], "withdrawn")
+    first = archive(auth_client, o["id"]).json()["archived_at"]
+    assert archive(auth_client, o["id"]).json()["archived_at"] == first
+
+
+def test_archive_missing_404(auth_client):
+    assert archive(auth_client, 999).status_code == 404
+
+
+def test_list_hides_archived_by_default(auth_client):
+    cid = make_company(auth_client)
+    kept = make_offer(auth_client, cid, url="https://acme.pl/jobs/1")
+    gone = make_offer(auth_client, cid, url="https://acme.pl/jobs/2")
+    set_status(auth_client, gone["id"], "rejected")
+    archive(auth_client, gone["id"])
+    assert [o["id"] for o in auth_client.get("/api/offers").json()] == [kept["id"]]
+    ids = {o["id"] for o in auth_client.get("/api/offers?include_archived=true").json()}
+    assert ids == {kept["id"], gone["id"]}
+
+
+def test_unarchive(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, o["id"], "rejected")
+    archive(auth_client, o["id"])
+    r = auth_client.post(f"/api/offers/{o['id']}/unarchive")
+    assert r.status_code == 200
+    assert r.json()["archived_at"] is None
+
+
+def test_archive_finished_bulk(auth_client):
+    cid = make_company(auth_client)
+    rejected = make_offer(auth_client, cid, url="https://acme.pl/jobs/1")
+    withdrawn = make_offer(auth_client, cid, url="https://acme.pl/jobs/2")
+    active = make_offer(auth_client, cid, url="https://acme.pl/jobs/3")
+    set_status(auth_client, rejected["id"], "rejected")
+    set_status(auth_client, withdrawn["id"], "withdrawn")
+    r = auth_client.post("/api/offers/archive-finished")
+    assert r.status_code == 200
+    assert r.json() == {"archived": 2}
+    assert [o["id"] for o in auth_client.get("/api/offers").json()] == [active["id"]]
+    assert auth_client.post("/api/offers/archive-finished").json() == {"archived": 0}
+
+
+def test_active_status_unarchives(auth_client):
+    o = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, o["id"], "rejected")
+    archive(auth_client, o["id"])
+    assert set_status(auth_client, o["id"], "withdrawn").json()["archived_at"] is not None
+    assert set_status(auth_client, o["id"], "applied").json()["archived_at"] is None
+
+
+def test_duplicate_url_points_to_archived(auth_client):
+    cid = make_company(auth_client)
+    o = make_offer(auth_client, cid)
+    set_status(auth_client, o["id"], "rejected")
+    archive(auth_client, o["id"])
+    r = auth_client.post(
+        "/api/offers", json={"company_id": cid, "title": "X", "url": "https://acme.pl/jobs/1"}
+    )
+    assert r.status_code == 409
+    assert r.json()["existing_offer_id"] == o["id"]

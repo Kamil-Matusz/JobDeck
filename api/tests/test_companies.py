@@ -117,3 +117,14 @@ def test_mark_checked_404(auth_client):
     r = auth_client.post("/api/companies/999/checked")
     assert r.status_code == 404
     assert r.json()["detail"] == "company_not_found"
+
+
+def test_offers_count_includes_archived(auth_client):
+    cid = auth_client.post("/api/companies", json={"name": "ACME"}).json()["id"]
+    oid = auth_client.post(
+        "/api/offers", json={"company_id": cid, "title": "Dev", "url": "https://acme.pl/jobs/1"}
+    ).json()["id"]
+    auth_client.patch(f"/api/offers/{oid}/status", json={"status": "rejected"})
+    assert auth_client.post(f"/api/offers/{oid}/archive").status_code == 200
+    assert auth_client.get("/api/companies").json()[0]["offers_count"] == 1
+    assert auth_client.delete(f"/api/companies/{cid}").status_code == 409
