@@ -27,33 +27,37 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
 
   return (
     <div className="grid gap-4">
-      <div className="flex items-center gap-3">
-        <label htmlFor={filterId} className="text-sm font-medium text-ink">
-          {t('table.status')}
-        </label>
-        <NativeSelect
-          id={filterId}
-          className="w-48"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as OfferStatus | '')}
-        >
-          <option value="">{t('table.all')}</option>
-          {STATUS_ORDER.map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </NativeSelect>
-        <input
-          id={archivedId}
-          type="checkbox"
-          checked={includeArchived}
-          onChange={(e) => setIncludeArchived(e.target.checked)}
-          className="ml-3 size-4 accent-ink"
-        />
-        <label htmlFor={archivedId} className="text-sm text-ink">
-          {t('table.showArchived')}
-        </label>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-3">
+          <label htmlFor={filterId} className="text-sm font-medium text-ink">
+            {t('table.status')}
+          </label>
+          <NativeSelect
+            id={filterId}
+            className="w-48"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as OfferStatus | '')}
+          >
+            <option value="">{t('table.all')}</option>
+            {STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>
+                {t(`status.${s}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="flex items-center gap-3">
+          <input
+            id={archivedId}
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(e) => setIncludeArchived(e.target.checked)}
+            className="size-4 accent-ink"
+          />
+          <label htmlFor={archivedId} className="text-sm text-ink">
+            {t('table.showArchived')}
+          </label>
+        </div>
       </div>
 
       {offers.isPending && (

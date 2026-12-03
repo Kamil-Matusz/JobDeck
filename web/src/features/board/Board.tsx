@@ -38,6 +38,7 @@ const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
 // Columns inside the finished section only get a size once it opens mid-drag.
 const measuring = { droppable: { strategy: MeasuringStrategy.Always } }
 // Wide screens fit all five columns in a grid; narrow ones scroll sideways on a thin bar.
+// Snapping is off mid-drag, otherwise it fights dnd-kit's auto-scroll.
 const columnsRow =
   'flex gap-4 overflow-x-auto [scrollbar-color:var(--color-hairline)_transparent] [scrollbar-width:thin] lg:grid lg:grid-cols-5 lg:overflow-visible'
 
@@ -85,6 +86,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   const data = offers.data
   const groups = groupByStatus(data)
   const finishedCount = FINISHED_STATUSES.reduce((n, s) => n + groups[s].length, 0)
+  const snap = dragged === null && 'snap-x snap-mandatory'
   const titleOf = (id: UniqueIdentifier) => data.find((o) => o.id === id)?.title ?? ''
 
   function onDragStart({ active }: DragStartEvent) {
@@ -118,7 +120,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
             {t('board.refreshFailed')}
           </p>
         )}
-        <div className={cn(columnsRow, 'pb-2 lg:pb-0')}>
+        <div className={cn(columnsRow, snap, 'pb-2 lg:pb-0')}>
           {ACTIVE.map((status) => (
             <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
           ))}
@@ -132,7 +134,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
             <summary className="cursor-pointer py-3 pr-44 pl-4 text-sm font-medium text-ink">
               {t('board.finished', { count: finishedCount })}
             </summary>
-            <div className={cn(columnsRow, 'px-4 pb-4')}>
+            <div className={cn(columnsRow, snap, 'scroll-px-4 px-4 pb-4')}>
               {FINISHED_STATUSES.map((status) => (
                 <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
               ))}
@@ -181,7 +183,7 @@ function Column({
       ref={setNodeRef}
       aria-label={label}
       className={cn(
-        'flex w-64 shrink-0 flex-col lg:w-auto lg:min-w-0 gap-3 rounded-2xl bg-muted/40 p-3 transition-colors',
+        'flex w-64 shrink-0 snap-start flex-col lg:w-auto lg:min-w-0 gap-3 rounded-2xl bg-muted/40 p-3 transition-colors',
         isOver && 'bg-muted',
       )}
     >
