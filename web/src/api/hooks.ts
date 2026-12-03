@@ -98,7 +98,11 @@ export function useCreateOffer() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: OfferCreate) => post<OfferRead>('/api/offers', data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['offers'] }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['offers'] }),
+        queryClient.invalidateQueries({ queryKey: ['companies'] }),
+      ]),
   })
 }
 
@@ -161,7 +165,7 @@ export function useDeleteCompany() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => apiFetch<void>(`/api/companies/${id}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
   })
 }
 

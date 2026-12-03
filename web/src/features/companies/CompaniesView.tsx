@@ -7,6 +7,7 @@ import {
   useDeleteCompany,
   useMarkCompanyChecked,
 } from '@/api/hooks'
+import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
@@ -37,7 +38,7 @@ function CompanyRow({
   return (
     <TableRow>
       <TableCell className="font-medium text-ink">{company.name}</TableCell>
-      <TableCell>
+      <TableCell className="max-w-xs truncate" title={company.careers_url ?? undefined}>
         {company.careers_url ? (
           <a
             href={company.careers_url}
@@ -57,13 +58,16 @@ function CompanyRow({
           : t('companies.never')}
       </TableCell>
       <TableCell>{company.offers_count}</TableCell>
-      <TableCell>{company.notes || '-'}</TableCell>
+      <TableCell className="max-w-xs truncate" title={company.notes || undefined}>
+        {company.notes || '-'}
+      </TableCell>
       <TableCell>
         <div className="flex gap-2">
           <Button
             size="sm"
             variant="outline"
             disabled={markChecked.isPending}
+            aria-label={t('companies.markCheckedLabel', { name: company.name })}
             onClick={() =>
               markChecked.mutate(company.id, {
                 onError: () => toast.error(t('companies.checkFailed')),
@@ -72,22 +76,34 @@ function CompanyRow({
           >
             {t('companies.markChecked')}
           </Button>
-          <Button size="sm" variant="outline" onClick={onEdit}>
-            {t('companies.edit')}
-          </Button>
           <Button
             size="sm"
             variant="outline"
-            disabled={hasOffers || deleteCompany.isPending}
-            title={hasOffers ? t('companies.deleteBlocked') : undefined}
-            onClick={() =>
-              deleteCompany.mutate(company.id, {
-                onError: () => toast.error(t('companies.deleteFailed')),
-              })
-            }
+            aria-label={t('companies.editLabel', { name: company.name })}
+            onClick={onEdit}
           >
-            {t('companies.delete')}
+            {t('companies.edit')}
           </Button>
+          <span title={hasOffers ? t('companies.deleteBlocked') : undefined}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={hasOffers || deleteCompany.isPending}
+              aria-label={t('companies.deleteLabel', { name: company.name })}
+              onClick={() =>
+                deleteCompany.mutate(company.id, {
+                  onError: (error) =>
+                    toast.error(
+                      error instanceof ApiError && error.status === 409
+                        ? t('companies.deleteBlocked')
+                        : t('companies.deleteFailed'),
+                    ),
+                })
+              }
+            >
+              {t('companies.delete')}
+            </Button>
+          </span>
         </div>
       </TableCell>
     </TableRow>

@@ -84,7 +84,7 @@ describe('CompaniesView', () => {
     renderView()
     await screen.findByText('Globex')
 
-    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Sprawdzone' }))
+    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Oznacz Globex jako sprawdzoną' }))
 
     await waitFor(() => expect(rowNames()).toEqual(['Acme', 'Globex']))
     expect(within(row('Globex')).getAllByRole('cell')[2]).toHaveTextContent('dzisiaj')
@@ -96,7 +96,7 @@ describe('CompaniesView', () => {
     renderView()
     await screen.findByText('Globex')
 
-    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Sprawdzone' }))
+    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Oznacz Globex jako sprawdzoną' }))
 
     expect(await screen.findByText('Nie udało się oznaczyć firmy')).toBeInTheDocument()
     expect(rowNames()).toEqual(['Globex', 'Acme'])
@@ -160,7 +160,7 @@ describe('CompaniesView', () => {
     renderView()
     await screen.findByText('Globex')
 
-    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Edytuj' }))
+    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Edytuj Globex' }))
     const dialog = await screen.findByRole('dialog')
     const link = within(dialog).getByLabelText('Strona kariery')
     expect(within(dialog).getByLabelText('Nazwa firmy')).toHaveValue('Globex')
@@ -186,12 +186,38 @@ describe('CompaniesView', () => {
     renderView()
     await screen.findByText('Globex')
 
-    const blocked = within(row('Acme')).getByRole('button', { name: 'Usuń' })
+    const blocked = screen.getByRole('button', { name: 'Usuń Acme' })
     expect(blocked).toBeDisabled()
-    expect(blocked).toHaveAttribute('title', 'Nie można usunąć firmy, która ma oferty')
-    await userEvent.click(within(row('Globex')).getByRole('button', { name: 'Usuń' }))
+    expect(blocked.closest('[title]')).toHaveAttribute('title', 'Nie można usunąć firmy, która ma oferty')
+    await userEvent.click(screen.getByRole('button', { name: 'Usuń Globex' }))
 
     await waitFor(() => expect(screen.queryByText('Globex')).not.toBeInTheDocument())
+  })
+
+  it('shows the blocked toast when delete returns 409', async () => {
+    mockCompanies([company({ id: 2, name: 'Globex', offers_count: 0 })])
+    server.use(
+      http.delete('/api/companies/2', () =>
+        HttpResponse.json({ detail: 'company_has_offers' }, { status: 409 }),
+      ),
+    )
+    renderView()
+    await screen.findByText('Globex')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usuń Globex' }))
+
+    expect(await screen.findByText('Nie można usunąć firmy, która ma oferty')).toBeInTheDocument()
+  })
+
+  it('shows the generic toast when delete fails', async () => {
+    mockCompanies([company({ id: 2, name: 'Globex', offers_count: 0 })])
+    server.use(http.delete('/api/companies/2', () => new HttpResponse(null, { status: 500 })))
+    renderView()
+    await screen.findByText('Globex')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usuń Globex' }))
+
+    expect(await screen.findByText('Nie udało się usunąć firmy')).toBeInTheDocument()
   })
 
   it('shows duplicate-name error', async () => {
