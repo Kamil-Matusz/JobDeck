@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { LoginGate } from '@/features/auth/LoginGate'
+import { CompaniesView } from '@/features/companies/CompaniesView'
 import { Board } from '@/features/board/Board'
 import { OfferDrawer } from '@/features/offers/OfferDrawer'
 import { OfferForm } from '@/features/offers/OfferForm'
@@ -56,7 +57,7 @@ function useOfferParam() {
   return [offerId, openOffer] as const
 }
 
-type View = 'board' | 'table'
+type View = 'board' | 'table' | 'companies'
 
 function AppShell() {
   const { t } = useTranslation()
@@ -107,11 +108,19 @@ function AppShell() {
           >
             {t('shell.table')}
           </Button>
+          <Button
+            variant={view === 'companies' ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={view === 'companies'}
+            onClick={() => setView('companies')}
+          >
+            {t('shell.companies')}
+          </Button>
         </div>
         <div className="mt-6">
-          {view === 'board' ? (
-            <Board onOpenOffer={openOffer} />
-          ) : (
+          {view === 'board' && <Board onOpenOffer={openOffer} />}
+          {view === 'companies' && <CompaniesView />}
+          {view === 'table' && (
             <div className="rounded-2xl border border-hairline bg-card p-6 sm:p-8">
               <OffersTable onOpenOffer={openOffer} />
             </div>

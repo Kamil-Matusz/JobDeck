@@ -67,7 +67,7 @@ export function OfferForm({ onCreated, onOpenOffer }: Props) {
       </div>
 
       {companyId === NEW_COMPANY && (
-        <CompanyForm onCreated={(company) => setCompanyId(String(company.id))} />
+        <CompanyForm onSaved={(company) => setCompanyId(String(company.id))} />
       )}
 
       <form id={formId} onSubmit={(e) => submit(e).catch(() => {})} className="grid gap-4">
