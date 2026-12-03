@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
 import { type OfferRead, useCompanies, useCreateOffer } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ type Props = {
 }
 
 export function OfferForm({ onCreated, onOpenOffer }: Props) {
+  const { t } = useTranslation()
   const formId = useId()
   const companyFieldId = useId()
   const titleId = useId()
@@ -43,7 +45,7 @@ export function OfferForm({ onCreated, onOpenOffer }: Props) {
     <div className="grid gap-4">
       <div className="grid gap-2">
         <label htmlFor={companyFieldId} className="text-sm font-medium text-ink">
-          Firma
+          {t('offer.company')}
         </label>
         <NativeSelect
           id={companyFieldId}
@@ -53,14 +55,14 @@ export function OfferForm({ onCreated, onOpenOffer }: Props) {
           onChange={(e) => setCompanyId(e.target.value)}
         >
           <option value="" disabled>
-            {companies.isPending ? 'Ładowanie…' : 'Wybierz firmę'}
+            {companies.isPending ? t('common.loading') : t('offer.chooseCompany')}
           </option>
           {companies.data?.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-          <option value={NEW_COMPANY}>+ Nowa firma</option>
+          <option value={NEW_COMPANY}>{t('offer.newCompany')}</option>
         </NativeSelect>
       </div>
 
@@ -71,13 +73,13 @@ export function OfferForm({ onCreated, onOpenOffer }: Props) {
       <form id={formId} onSubmit={(e) => submit(e).catch(() => {})} className="grid gap-4">
         <div className="grid gap-2">
           <label htmlFor={titleId} className="text-sm font-medium text-ink">
-            Stanowisko
+            {t('offer.position')}
           </label>
           <Input id={titleId} required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="grid gap-2">
           <label htmlFor={urlId} className="text-sm font-medium text-ink">
-            Link do oferty
+            {t('offer.url')}
           </label>
           <Input
             id={urlId}
@@ -90,7 +92,7 @@ export function OfferForm({ onCreated, onOpenOffer }: Props) {
         </div>
         {createOffer.error && <OfferError error={createOffer.error} onOpenOffer={onOpenOffer} />}
         <Button type="submit" disabled={!companyChosen || createOffer.isPending}>
-          Dodaj ofertę
+          {t('offer.submit')}
         </Button>
       </form>
     </div>
@@ -98,18 +100,19 @@ export function OfferForm({ onCreated, onOpenOffer }: Props) {
 }
 
 function OfferError({ error, onOpenOffer }: { error: Error; onOpenOffer?: (id: number) => void }) {
+  const { t } = useTranslation()
   const existingId = error instanceof ApiError && error.status === 409 ? existingOfferId(error) : null
 
   if (existingId === null) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        Nie udało się dodać oferty
+        {t('offer.addFailed')}
       </p>
     )
   }
   return (
     <p role="alert" className="text-sm text-ink">
-      Ta oferta już jest na liście{' '}
+      {t('offer.duplicate')}{' '}
       <a
         href={`?offer=${existingId}`}
         onClick={(e) => {
@@ -119,7 +122,7 @@ function OfferError({ error, onOpenOffer }: { error: Error; onOpenOffer?: (id: n
         }}
         className="font-medium underline underline-offset-4"
       >
-        Pokaż ofertę
+        {t('offer.showExisting')}
       </a>
     </p>
   )

@@ -14,11 +14,12 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { type OfferRead, type OfferStatus, useMoveOffer, useOffers } from '@/api/hooks'
 import { cn } from '@/lib/utils'
 import { groupByStatus } from '@/lib/board'
-import { STATUS_LABELS } from '@/lib/status'
 
 const ACTIVE: OfferStatus[] = ['saved', 'applied', 'hr_interview', 'tech_interview', 'offer']
 const FINISHED: OfferStatus[] = ['rejected', 'withdrawn']
@@ -26,31 +27,27 @@ const FINISHED: OfferStatus[] = ['rejected', 'withdrawn']
 const touchActivation = { delay: 200, tolerance: 5 }
 // Enter is left free to open the offer details.
 const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
-// Columns inside "Zakończone" only get a size once it opens mid-drag.
+// Columns inside the finished section only get a size once it opens mid-drag.
 const measuring = { droppable: { strategy: MeasuringStrategy.Always } }
 
-const screenReaderInstructions = {
-  draggable:
-    'Spacja podnosi ofertę. Strzałki przesuwają ją między kolumnami, spacja upuszcza, Escape anuluje. Enter otwiera szczegóły.',
-}
-
-function announcements(titleOf: (id: UniqueIdentifier) => string): Announcements {
-  const column = (id: UniqueIdentifier) => STATUS_LABELS[id as OfferStatus]
+function announcements(t: TFunction, titleOf: (id: UniqueIdentifier) => string): Announcements {
+  const column = (id: UniqueIdentifier) => t(`status.${id as OfferStatus}`)
   return {
-    onDragStart: ({ active }) => `Podniesiono ofertę ${titleOf(active.id)}.`,
+    onDragStart: ({ active }) => t('board.srDragStart', { title: titleOf(active.id) }),
     onDragOver: ({ active, over }) =>
       over
-        ? `Oferta ${titleOf(active.id)} nad kolumną ${column(over.id)}.`
-        : `Oferta ${titleOf(active.id)} poza kolumnami.`,
+        ? t('board.srDragOver', { title: titleOf(active.id), column: column(over.id) })
+        : t('board.srDragOutside', { title: titleOf(active.id) }),
     onDragEnd: ({ active, over }) =>
       over
-        ? `Upuszczono ofertę ${titleOf(active.id)} w kolumnie ${column(over.id)}.`
-        : `Upuszczono ofertę ${titleOf(active.id)}.`,
-    onDragCancel: ({ active }) => `Anulowano przenoszenie oferty ${titleOf(active.id)}.`,
+        ? t('board.srDropIn', { title: titleOf(active.id), column: column(over.id) })
+        : t('board.srDrop', { title: titleOf(active.id) }),
+    onDragCancel: ({ active }) => t('board.srCancel', { title: titleOf(active.id) }),
   }
 }
 
 export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
+  const { t } = useTranslation()
   const offers = useOffers()
   const moveOffer = useMoveOffer()
   const [dragged, setDragged] = useState<OfferRead | null>(null)
@@ -64,11 +61,11 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   if (!offers.data) {
     return offers.isError ? (
       <p role="alert" className="text-sm text-destructive">
-        Nie udało się wczytać ofert
+        {t('board.loadFailed')}
       </p>
     ) : (
       <p role="status" className="text-sm text-muted-foreground">
-        Ładowanie…
+        {t('common.loading')}
       </p>
     )
   }
@@ -95,7 +92,10 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
     <DndContext
       sensors={sensors}
       measuring={measuring}
-      accessibility={{ announcements: announcements(titleOf), screenReaderInstructions }}
+      accessibility={{
+        announcements: announcements(t, titleOf),
+        screenReaderInstructions: { draggable: t('board.srInstructions') },
+      }}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragged(null)}
@@ -103,7 +103,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
       <div className="grid gap-6">
         {offers.isError && (
           <p role="alert" className="text-sm text-destructive">
-            Nie udało się odświeżyć ofert
+            {t('board.refreshFailed')}
           </p>
         )}
         <div className="flex gap-4 overflow-x-auto pb-2">
@@ -117,7 +117,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
           className="group rounded-2xl border border-hairline"
         >
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink">
-            Zakończone ({finishedCount})
+            {t('board.finished', { count: finishedCount })}
           </summary>
           <div className="flex gap-4 overflow-x-auto px-4 pb-4">
             {FINISHED.map((status) => (
@@ -142,8 +142,9 @@ function Column({
   offers: OfferRead[]
   onOpen: OnOpen
 }) {
+  const { t } = useTranslation()
   const { setNodeRef, isOver } = useDroppable({ id: status })
-  const label = STATUS_LABELS[status]
+  const label = t(`status.${status}`)
 
   return (
     <section

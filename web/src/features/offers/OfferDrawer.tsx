@@ -1,11 +1,11 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { type OfferDetail, useOffer, useUpdateOffer } from '@/api/hooks'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CvPicker } from '@/features/cv/CvPicker'
-import { STATUS_LABELS } from '@/lib/status'
 
 type Props = { offerId: number | null; onClose: () => void }
 
@@ -20,14 +20,15 @@ export function OfferDrawer({ offerId, onClose }: Props) {
 }
 
 function OfferDetails({ offerId }: { offerId: number }) {
+  const { t } = useTranslation()
   const offer = useOffer(offerId)
 
   if (!offer.data) {
     return (
       <SheetHeader>
-        <SheetTitle>Oferta</SheetTitle>
+        <SheetTitle>{t('offer.title')}</SheetTitle>
         <SheetDescription role={offer.isError ? 'alert' : 'status'}>
-          {offer.isError ? 'Nie udało się wczytać oferty' : 'Ładowanie…'}
+          {offer.isError ? t('offer.loadFailed') : t('common.loading')}
         </SheetDescription>
       </SheetHeader>
     )
@@ -42,19 +43,19 @@ function OfferDetails({ offerId }: { offerId: number }) {
       </SheetHeader>
       <div className="grid gap-8 px-4 pb-8">
         <div className="flex flex-wrap items-center gap-3">
-          <Badge variant="outline">{STATUS_LABELS[data.status]}</Badge>
+          <Badge variant="outline">{t(`status.${data.status}`)}</Badge>
           {data.salary_text && <span className="text-muted-foreground">{data.salary_text}</span>}
           {data.source && <span className="text-muted-foreground">{data.source}</span>}
         </div>
         <Button asChild variant="outline" className="justify-self-start">
           <a href={data.url} target="_blank" rel="noreferrer">
-            Otwórz ofertę
+            {t('offer.open')}
             <ExternalLink data-icon="inline-end" aria-hidden />
           </a>
         </Button>
         <NotesField key={data.id} offer={data} />
         <section className="grid gap-3">
-          <h3 className="text-sm font-medium text-ink">Załączone CV</h3>
+          <h3 className="text-sm font-medium text-ink">{t('offer.attachedCv')}</h3>
           {data.cv && (
             <a
               href={data.cv.web_view_link}
@@ -74,6 +75,7 @@ function OfferDetails({ offerId }: { offerId: number }) {
 }
 
 function NotesField({ offer }: { offer: OfferDetail }) {
+  const { t } = useTranslation()
   const id = useId()
   const [notes, setNotes] = useState(offer.notes)
   const update = useUpdateOffer(offer.id)
@@ -95,7 +97,7 @@ function NotesField({ offer }: { offer: OfferDetail }) {
   return (
     <div className="grid gap-2">
       <label htmlFor={id} className="text-sm font-medium text-ink">
-        Notatki
+        {t('offer.notes')}
       </label>
       <textarea
         id={id}
@@ -107,7 +109,7 @@ function NotesField({ offer }: { offer: OfferDetail }) {
       />
       {update.isError && (
         <p role="alert" className="text-sm text-destructive">
-          Nie udało się zapisać notatek
+          {t('offer.notesFailed')}
         </p>
       )}
     </div>
@@ -115,21 +117,22 @@ function NotesField({ offer }: { offer: OfferDetail }) {
 }
 
 function History({ history }: { history: OfferDetail['history'] }) {
+  const { t, i18n } = useTranslation()
   const sorted = [...history].sort((a, b) => a.changed_at.localeCompare(b.changed_at))
 
   return (
     <section className="grid gap-3">
-      <h3 className="text-sm font-medium text-ink">Historia</h3>
-      <ol aria-label="Historia statusów" className="grid gap-3 border-l border-hairline pl-4">
+      <h3 className="text-sm font-medium text-ink">{t('offer.history')}</h3>
+      <ol aria-label={t('offer.statusHistory')} className="grid gap-3 border-l border-hairline pl-4">
         {sorted.map((change) => (
           <li key={change.changed_at} className="grid gap-0.5">
             <span data-slot="status-change" className="text-sm text-ink">
               {change.from_status
-                ? `${STATUS_LABELS[change.from_status]} → ${STATUS_LABELS[change.to_status]}`
-                : STATUS_LABELS[change.to_status]}
+                ? `${t(`status.${change.from_status}`)} → ${t(`status.${change.to_status}`)}`
+                : t(`status.${change.to_status}`)}
             </span>
             <time dateTime={change.changed_at} className="text-xs text-muted-foreground">
-              {new Date(change.changed_at).toLocaleString('pl-PL', {
+              {new Date(change.changed_at).toLocaleString(i18n.language, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}

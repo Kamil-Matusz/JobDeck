@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import i18n from '@/i18n'
 import { moveOffer } from '@/lib/board'
 import { apiFetch } from './client'
 import type { components } from './schema'
@@ -128,7 +129,7 @@ export function useMoveOffer() {
     },
     onError: (_error, { id }, context) => {
       if (context?.from) setStatus(id, context.from)
-      toast.error('Nie udało się zmienić statusu')
+      toast.error(i18n.t('board.moveFailed'))
     },
     onSettled: () => {
       // Refetching while another move is still in flight would undo its optimistic update.

@@ -86,6 +86,20 @@ describe('App', () => {
     expect(await within(drawer).findByRole('link', { name: /Otwórz ofertę/ })).toBeInTheDocument()
   })
 
+  it('switches the UI to English and remembers the choice', async () => {
+    mockSignedInWithOffer()
+    renderWithQuery(<App />)
+    await screen.findByText('Frontend Developer')
+
+    await userEvent.click(screen.getByRole('button', { name: 'en' }))
+
+    expect(screen.getByRole('heading', { name: 'Your applications' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Saved' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'en' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement.lang).toBe('en')
+    expect(localStorage.getItem('i18nextLng')).toBe('en')
+  })
+
   it('closes offer details on browser back', async () => {
     mockSignedInWithOffer()
     renderWithQuery(<App />)

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLogout, useMe } from '@/api/hooks'
+import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Wordmark } from '@/components/Wordmark'
 import { Button } from '@/components/ui/button'
 import {
@@ -57,6 +59,7 @@ function useOfferParam() {
 type View = 'board' | 'table'
 
 function AppShell() {
+  const { t } = useTranslation()
   const { data: me } = useMe()
   const [view, setView] = useState<View>('board')
   const [offerId, openOffer] = useOfferParam()
@@ -68,32 +71,33 @@ function AppShell() {
         <Wordmark />
         <div className="flex items-center gap-4">
           <span className="hidden text-sm text-muted-foreground sm:inline">{me?.email}</span>
+          <LanguageSwitch />
           <Button
             variant="outline"
             size="sm"
             disabled={logout.isPending}
             onClick={() => logout.mutate()}
           >
-            Wyloguj
+            {t('shell.logout')}
           </Button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-6 pt-10 pb-20 sm:px-10">
-        <p className="eyebrow text-ink">Pulpit</p>
+        <p className="eyebrow text-ink">{t('shell.eyebrow')}</p>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
           <h1 className="font-heading text-5xl leading-[1.1] font-light text-ink sm:text-6xl">
-            Twoje rekrutacje
+            {t('shell.title')}
           </h1>
           <NewOfferDialog onOpenOffer={openOffer} />
         </div>
-        <div className="mt-10 flex gap-2" role="group" aria-label="Widok">
+        <div className="mt-10 flex gap-2" role="group" aria-label={t('shell.view')}>
           <Button
             variant={view === 'board' ? 'default' : 'outline'}
             size="sm"
             aria-pressed={view === 'board'}
             onClick={() => setView('board')}
           >
-            Tablica
+            {t('shell.board')}
           </Button>
           <Button
             variant={view === 'table' ? 'default' : 'outline'}
@@ -101,7 +105,7 @@ function AppShell() {
             aria-pressed={view === 'table'}
             onClick={() => setView('table')}
           >
-            Tabela
+            {t('shell.table')}
           </Button>
         </div>
         <div className="mt-6">
@@ -120,16 +124,17 @@ function AppShell() {
 }
 
 function NewOfferDialog({ onOpenOffer }: { onOpenOffer: (id: number) => void }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Dodaj ofertę</Button>
+        <Button>{t('shell.addOffer')}</Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Nowa oferta</DialogTitle>
+          <DialogTitle>{t('shell.newOffer')}</DialogTitle>
         </DialogHeader>
         <OfferForm
           onCreated={() => setOpen(false)}

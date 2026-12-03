@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { type OfferStatus, useOffers } from '@/api/hooks'
 import { Badge } from '@/components/ui/badge'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -10,13 +11,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { STATUS_LABELS, STATUS_ORDER } from '@/lib/status'
+import { STATUS_ORDER } from '@/lib/status'
 
-function formatDate(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString('pl-PL') : '-'
+function formatDate(iso: string | null, language: string) {
+  return iso ? new Date(iso).toLocaleDateString(language) : '-'
 }
 
 export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
+  const { t, i18n } = useTranslation()
   const filterId = useId()
   const [status, setStatus] = useState<OfferStatus | ''>('')
   const offers = useOffers(status ? { status } : {})
@@ -25,7 +27,7 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
     <div className="grid gap-4">
       <div className="flex items-center gap-3">
         <label htmlFor={filterId} className="text-sm font-medium text-ink">
-          Status
+          {t('table.status')}
         </label>
         <NativeSelect
           id={filterId}
@@ -33,10 +35,10 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
           value={status}
           onChange={(e) => setStatus(e.target.value as OfferStatus | '')}
         >
-          <option value="">Wszystkie</option>
+          <option value="">{t('table.all')}</option>
           {STATUS_ORDER.map((s) => (
             <option key={s} value={s}>
-              {STATUS_LABELS[s]}
+              {t(`status.${s}`)}
             </option>
           ))}
         </NativeSelect>
@@ -44,30 +46,30 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
 
       {offers.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          Ładowanie…
+          {t('common.loading')}
         </p>
       )}
       {offers.isError && (
         <p role="alert" className="text-sm text-destructive">
-          Nie udało się wczytać ofert
+          {t('table.loadFailed')}
         </p>
       )}
       {offers.data && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Firma</TableHead>
-              <TableHead>Stanowisko</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Źródło</TableHead>
-              <TableHead>Wysłano</TableHead>
+              <TableHead>{t('table.company')}</TableHead>
+              <TableHead>{t('table.position')}</TableHead>
+              <TableHead>{t('table.status')}</TableHead>
+              <TableHead>{t('table.source')}</TableHead>
+              <TableHead>{t('table.appliedAt')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {offers.data.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="text-muted-foreground">
-                  Brak ofert
+                  {t('table.empty')}
                 </TableCell>
               </TableRow>
             )}
@@ -84,10 +86,10 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
                   </button>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="outline">{STATUS_LABELS[offer.status]}</Badge>
+                  <Badge variant="outline">{t(`status.${offer.status}`)}</Badge>
                 </TableCell>
                 <TableCell>{offer.source ?? '-'}</TableCell>
-                <TableCell>{formatDate(offer.applied_at)}</TableCell>
+                <TableCell>{formatDate(offer.applied_at, i18n.language)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

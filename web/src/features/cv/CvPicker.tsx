@@ -1,4 +1,5 @@
 import { type ChangeEvent, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
 import { useDocuments, useSetOfferCv, useUploadDocument } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 const MAX_CV_BYTES = 4 * 1024 * 1024
 
 export function CvPicker({ offerId, currentId }: { offerId: number; currentId: number | null }) {
+  const { t } = useTranslation()
   const selectId = useId()
   const [tooLarge, setTooLarge] = useState(false)
   const documents = useDocuments()
@@ -35,7 +37,7 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
     <div className="grid gap-3">
       <div className="grid gap-2">
         <label htmlFor={selectId} className="text-sm font-medium text-ink">
-          CV
+          {t('cv.label')}
         </label>
         <NativeSelect
           id={selectId}
@@ -43,7 +45,7 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
           disabled={busy}
           onChange={(e) => onSelect(e.target.value)}
         >
-          <option value="">Brak CV</option>
+          <option value="">{t('cv.none')}</option>
           {documents.data?.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -54,7 +56,7 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
       <div>
         <Button asChild variant="outline" size="sm">
           <label className="cursor-pointer has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:pointer-events-none has-disabled:opacity-50">
-            {upload.isPending ? 'Wgrywanie…' : 'Wgraj nowe CV'}
+            {upload.isPending ? t('cv.uploading') : t('cv.upload')}
             <input
               type="file"
               accept="application/pdf"
@@ -67,7 +69,7 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
       </div>
       {tooLarge && (
         <p role="alert" className="text-sm text-destructive">
-          Maks. 4 MB
+          {t('cv.tooLarge')}
         </p>
       )}
       <CvError error={upload.error ?? setCv.error} />
@@ -76,19 +78,20 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
 }
 
 function CvError({ error }: { error: Error | null }) {
+  const { t } = useTranslation()
   if (!error) return null
   if (error instanceof ApiError && error.detail === 'google_reauth_required') {
     return (
       <div role="alert" className="grid justify-items-start gap-2 text-sm text-ink">
-        <p>Dostęp do Dysku Google wygasł.</p>
+        <p>{t('cv.reauth')}</p>
         <Button asChild size="sm">
-          <a href="/api/auth/login">Połącz ponownie z Google</a>
+          <a href="/api/auth/login">{t('cv.reconnect')}</a>
         </Button>
       </div>
     )
   }
   const message =
-    error instanceof ApiError && error.status === 415 ? 'Tylko pliki PDF' : 'Nie udało się zapisać CV'
+    error instanceof ApiError && error.status === 415 ? t('cv.pdfOnly') : t('cv.saveFailed')
   return (
     <p role="alert" className="text-sm text-destructive">
       {message}

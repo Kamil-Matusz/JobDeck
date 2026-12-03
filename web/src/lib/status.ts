@@ -9,13 +9,3 @@ export const STATUS_ORDER: OfferStatus[] = [
   'rejected',
   'withdrawn',
 ]
-
-export const STATUS_LABELS: Record<OfferStatus, string> = {
-  saved: 'Zapisane',
-  applied: 'Wysłane',
-  hr_interview: 'Rozmowa HR',
-  tech_interview: 'Techniczna',
-  offer: 'Oferta',
-  rejected: 'Odrzucone',
-  withdrawn: 'Wycofane',
-}
