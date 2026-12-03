@@ -36,6 +36,21 @@ function CompanyRow({
   const deleteCompany = useDeleteCompany()
   const hasOffers = company.offers_count > 0
 
+  function remove() {
+    if (hasOffers) {
+      toast.error(t('companies.deleteBlocked'))
+      return
+    }
+    deleteCompany.mutate(company.id, {
+      onError: (error) =>
+        toast.error(
+          error instanceof ApiError && error.status === 409
+            ? t('companies.deleteBlocked')
+            : t('companies.deleteFailed'),
+        ),
+    })
+  }
+
   return (
     <TableRow>
       <TableCell className="font-medium text-ink max-sm:w-full">{company.name}</TableCell>
@@ -69,10 +84,9 @@ function CompanyRow({
       </TableCell>
       <TableCell
         className={cn(
-          'max-w-xs truncate max-sm:w-full max-sm:max-w-none max-sm:break-words',
+          'max-w-xs whitespace-normal break-words max-sm:w-full max-sm:max-w-none',
           !company.notes && 'max-sm:hidden',
         )}
-        title={company.notes || undefined}
       >
         {company.notes || '-'}
       </TableCell>
@@ -99,26 +113,19 @@ function CompanyRow({
           >
             {t('companies.edit')}
           </Button>
-          <span title={hasOffers ? t('companies.deleteBlocked') : undefined}>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={hasOffers || deleteCompany.isPending}
-              aria-label={t('companies.deleteLabel', { name: company.name })}
-              onClick={() =>
-                deleteCompany.mutate(company.id, {
-                  onError: (error) =>
-                    toast.error(
-                      error instanceof ApiError && error.status === 409
-                        ? t('companies.deleteBlocked')
-                        : t('companies.deleteFailed'),
-                    ),
-                })
-              }
-            >
-              {t('companies.delete')}
-            </Button>
-          </span>
+          {/* aria-disabled instead of disabled, so touch and keyboard users can still learn why. */}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={deleteCompany.isPending}
+            aria-disabled={hasOffers}
+            title={hasOffers ? t('companies.deleteBlocked') : undefined}
+            className="aria-disabled:opacity-50"
+            aria-label={t('companies.deleteLabel', { name: company.name })}
+            onClick={remove}
+          >
+            {t('companies.delete')}
+          </Button>
         </div>
       </TableCell>
     </TableRow>

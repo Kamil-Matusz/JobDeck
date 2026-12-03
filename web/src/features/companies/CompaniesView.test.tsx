@@ -172,7 +172,7 @@ describe('CompaniesView', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('disables delete for a company with offers', async () => {
+  it('blocks delete for a company with offers and explains why on click', async () => {
     const state = mockCompanies([
       company({ id: 1, name: 'Acme', offers_count: 3 }),
       company({ id: 2, name: 'Globex', offers_count: 0 }),
@@ -187,8 +187,11 @@ describe('CompaniesView', () => {
     await screen.findByText('Globex')
 
     const blocked = screen.getByRole('button', { name: 'Usuń Acme' })
-    expect(blocked).toBeDisabled()
-    expect(blocked.closest('[title]')).toHaveAttribute('title', 'Nie można usunąć firmy, która ma oferty')
+    expect(blocked).toHaveAttribute('aria-disabled', 'true')
+    // No DELETE handler for Acme: MSW fails the test if the click sends a request.
+    await userEvent.click(blocked)
+    expect(await screen.findByText('Nie można usunąć firmy, która ma oferty')).toBeInTheDocument()
+
     await userEvent.click(screen.getByRole('button', { name: 'Usuń Globex' }))
 
     await waitFor(() => expect(screen.queryByText('Globex')).not.toBeInTheDocument())
