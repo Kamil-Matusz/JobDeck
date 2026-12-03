@@ -20,7 +20,7 @@ const ACTIVE: OfferStatus[] = ['saved', 'applied', 'hr_interview', 'tech_intervi
 const FINISHED: OfferStatus[] = ['rejected', 'withdrawn']
 const activationConstraint = { delay: 200, tolerance: 5 }
 
-export function Board() {
+export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   const offers = useOffers()
   const moveOffer = useMoveOffer()
   const [dragged, setDragged] = useState<OfferRead | null>(null)
@@ -70,7 +70,7 @@ export function Board() {
       <div className="grid gap-6">
         <div className="flex gap-4 overflow-x-auto pb-2">
           {ACTIVE.map((status) => (
-            <Column key={status} status={status} offers={groups[status]} />
+            <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
           ))}
         </div>
         <details className="group rounded-2xl border border-hairline">
@@ -79,7 +79,7 @@ export function Board() {
           </summary>
           <div className="flex gap-4 overflow-x-auto px-4 pb-4">
             {FINISHED.map((status) => (
-              <Column key={status} status={status} offers={groups[status]} />
+              <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
             ))}
           </div>
         </details>
@@ -89,7 +89,9 @@ export function Board() {
   )
 }
 
-function Column({ status, offers }: { status: OfferStatus; offers: OfferRead[] }) {
+type OnOpen = ((id: number) => void) | undefined
+
+function Column({ status, offers, onOpen }: { status: OfferStatus; offers: OfferRead[]; onOpen: OnOpen }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   const label = STATUS_LABELS[status]
 
@@ -107,17 +109,24 @@ function Column({ status, offers }: { status: OfferStatus; offers: OfferRead[] }
         <span className="text-xs text-muted-foreground">{offers.length}</span>
       </h2>
       {offers.map((offer) => (
-        <Card key={offer.id} offer={offer} />
+        <Card key={offer.id} offer={offer} onOpen={onOpen} />
       ))}
     </section>
   )
 }
 
-function Card({ offer }: { offer: OfferRead }) {
+function Card({ offer, onOpen }: { offer: OfferRead; onOpen: OnOpen }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: offer.id })
 
   return (
-    <div ref={setNodeRef} {...listeners} {...attributes} className="touch-manipulation">
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      onClick={() => onOpen?.(offer.id)}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen?.(offer.id)}
+      className="touch-manipulation rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
       <CardBody offer={offer} className={cn(isDragging && 'opacity-40')} />
     </div>
   )

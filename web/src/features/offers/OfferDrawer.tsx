@@ -1,0 +1,128 @@
+import { ExternalLink } from 'lucide-react'
+import { useId, useState } from 'react'
+import { type OfferDetail, useOffer, useUpdateOffer } from '@/api/hooks'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { CvPicker } from '@/features/cv/CvPicker'
+import { STATUS_LABELS } from '@/lib/status'
+
+type Props = { offerId: number | null; onClose: () => void }
+
+export function OfferDrawer({ offerId, onClose }: Props) {
+  return (
+    <Sheet open={offerId !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        {offerId !== null && <OfferDetails offerId={offerId} />}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function OfferDetails({ offerId }: { offerId: number }) {
+  const offer = useOffer(offerId)
+
+  if (!offer.data) {
+    return (
+      <SheetHeader>
+        <SheetTitle>Oferta</SheetTitle>
+        <SheetDescription role={offer.isError ? 'alert' : 'status'}>
+          {offer.isError ? 'Nie udało się wczytać oferty' : 'Ładowanie…'}
+        </SheetDescription>
+      </SheetHeader>
+    )
+  }
+
+  const data = offer.data
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle className="font-heading text-2xl font-light">{data.title}</SheetTitle>
+        <SheetDescription>{data.company_name}</SheetDescription>
+      </SheetHeader>
+      <div className="grid gap-8 px-4 pb-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant="outline">{STATUS_LABELS[data.status]}</Badge>
+          {data.salary_text && <span className="text-muted-foreground">{data.salary_text}</span>}
+          {data.source && <span className="text-muted-foreground">{data.source}</span>}
+        </div>
+        <Button asChild variant="outline" className="justify-self-start">
+          <a href={data.url} target="_blank" rel="noreferrer">
+            Otwórz ofertę
+            <ExternalLink data-icon="inline-end" aria-hidden />
+          </a>
+        </Button>
+        <NotesField key={data.id} offer={data} />
+        <section className="grid gap-3">
+          <h3 className="text-sm font-medium text-ink">Załączone CV</h3>
+          {data.cv && (
+            <a
+              href={data.cv.web_view_link}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm underline underline-offset-4"
+            >
+              {data.cv.name}
+            </a>
+          )}
+          <CvPicker offerId={data.id} currentId={data.cv_document_id} />
+        </section>
+        <History history={data.history} />
+      </div>
+    </>
+  )
+}
+
+function NotesField({ offer }: { offer: OfferDetail }) {
+  const id = useId()
+  const [notes, setNotes] = useState(offer.notes)
+  const update = useUpdateOffer(offer.id)
+
+  return (
+    <div className="grid gap-2">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
+        Notatki
+      </label>
+      <textarea
+        id={id}
+        rows={5}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        onBlur={() => notes !== offer.notes && update.mutate({ notes })}
+        className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      />
+      {update.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Nie udało się zapisać notatek
+        </p>
+      )}
+    </div>
+  )
+}
+
+function History({ history }: { history: OfferDetail['history'] }) {
+  const sorted = [...history].sort((a, b) => a.changed_at.localeCompare(b.changed_at))
+
+  return (
+    <section className="grid gap-3">
+      <h3 className="text-sm font-medium text-ink">Historia</h3>
+      <ol aria-label="Historia statusów" className="grid gap-3 border-l border-hairline pl-4">
+        {sorted.map((change) => (
+          <li key={change.changed_at} className="grid gap-0.5">
+            <span data-slot="status-change" className="text-sm text-ink">
+              {change.from_status
+                ? `${STATUS_LABELS[change.from_status]} → ${STATUS_LABELS[change.to_status]}`
+                : STATUS_LABELS[change.to_status]}
+            </span>
+            <time dateTime={change.changed_at} className="text-xs text-muted-foreground">
+              {new Date(change.changed_at).toLocaleString('pl-PL', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

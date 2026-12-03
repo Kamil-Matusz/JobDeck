@@ -10,10 +10,69 @@ export type CompanyCreate = components['schemas']['CompanyCreate']
 export type OfferRead = components['schemas']['OfferRead']
 export type OfferCreate = components['schemas']['OfferCreate']
 export type OfferStatus = components['schemas']['OfferStatus']
+export type OfferDetail = components['schemas']['OfferDetail']
+export type OfferUpdate = components['schemas']['OfferUpdate']
+export type DocumentRead = components['schemas']['DocumentRead']
 export type OfferFilters = { status?: OfferStatus }
 
+function send<T>(method: string, path: string, body: unknown) {
+  return apiFetch<T>(path, { method, body: JSON.stringify(body) })
+}
+
 function post<T>(path: string, body: unknown) {
-  return apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) })
+  return send<T>('POST', path, body)
+}
+
+export function useOffer(id: number) {
+  return useQuery({
+    queryKey: ['offer', id],
+    queryFn: () => apiFetch<OfferDetail>(`/api/offers/${id}`),
+  })
+}
+
+export function useUpdateOffer(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Partial<OfferUpdate>) => send<OfferRead>('PATCH', `/api/offers/${id}`, data),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['offer', id] }),
+        queryClient.invalidateQueries({ queryKey: ['offers'] }),
+      ]),
+  })
+}
+
+export function useDocuments() {
+  return useQuery({
+    queryKey: ['documents'],
+    queryFn: () => apiFetch<DocumentRead[]>('/api/documents'),
+  })
+}
+
+export function useUploadDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData()
+      body.append('file', file)
+      return apiFetch<DocumentRead>('/api/documents', { method: 'POST', body })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents'] }),
+  })
+}
+
+export function useSetOfferCv(offerId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (documentId: number | null) =>
+      send<OfferDetail>('PUT', `/api/offers/${offerId}/cv`, { document_id: documentId }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['offer', offerId] }),
+        queryClient.invalidateQueries({ queryKey: ['offers'] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
+      ]),
+  })
 }
 
 export function useOffers(filters: OfferFilters = {}) {

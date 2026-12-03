@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { LoginGate } from '@/features/auth/LoginGate'
 import { Board } from '@/features/board/Board'
+import { OfferDrawer } from '@/features/offers/OfferDrawer'
 import { OfferForm } from '@/features/offers/OfferForm'
 import { OffersTable } from '@/features/offers/OffersTable'
 
@@ -22,11 +23,31 @@ export default function App() {
   )
 }
 
+function readOfferParam() {
+  const id = Number(new URLSearchParams(window.location.search).get('offer'))
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
+function useOfferParam() {
+  const [offerId, setOfferId] = useState(readOfferParam)
+
+  function openOffer(id: number | null) {
+    const url = new URL(window.location.href)
+    if (id === null) url.searchParams.delete('offer')
+    else url.searchParams.set('offer', String(id))
+    window.history.replaceState(null, '', url)
+    setOfferId(id)
+  }
+
+  return [offerId, openOffer] as const
+}
+
 type View = 'board' | 'table'
 
 function AppShell() {
   const { data: me } = useMe()
   const [view, setView] = useState<View>('board')
+  const [offerId, openOffer] = useOfferParam()
   const logout = useLogout()
 
   return (
@@ -73,14 +94,15 @@ function AppShell() {
         </div>
         <div className="mt-6">
           {view === 'board' ? (
-            <Board />
+            <Board onOpenOffer={openOffer} />
           ) : (
             <div className="rounded-2xl border border-hairline bg-card p-6 sm:p-8">
-              <OffersTable />
+              <OffersTable onOpenOffer={openOffer} />
             </div>
           )}
         </div>
       </main>
+      <OfferDrawer offerId={offerId} onClose={() => openOffer(null)} />
     </div>
   )
 }

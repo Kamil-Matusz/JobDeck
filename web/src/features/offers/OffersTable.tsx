@@ -16,7 +16,7 @@ function formatDate(iso: string | null) {
   return iso ? new Date(iso).toLocaleDateString('pl-PL') : '-'
 }
 
-export function OffersTable() {
+export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   const filterId = useId()
   const [status, setStatus] = useState<OfferStatus | ''>('')
   const offers = useOffers(status ? { status } : {})
@@ -74,7 +74,15 @@ export function OffersTable() {
             {offers.data.map((offer) => (
               <TableRow key={offer.id}>
                 <TableCell>{offer.company_name}</TableCell>
-                <TableCell>{offer.title}</TableCell>
+                <TableCell>
+                  <button
+                    type="button"
+                    onClick={() => onOpenOffer?.(offer.id)}
+                    className="text-left font-medium text-ink underline-offset-4 hover:underline"
+                  >
+                    {offer.title}
+                  </button>
+                </TableCell>
                 <TableCell>
                   <Badge variant="outline">{STATUS_LABELS[offer.status]}</Badge>
                 </TableCell>
