@@ -17,18 +17,30 @@ import {
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type OfferRead, type OfferStatus, useMoveOffer, useOffers } from '@/api/hooks'
+import { toast } from 'sonner'
+import {
+  type OfferRead,
+  type OfferStatus,
+  useArchiveFinished,
+  useMoveOffer,
+  useOffers,
+} from '@/api/hooks'
+import { Button } from '@/components/ui/button'
+import { FINISHED_STATUSES } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { groupByStatus } from '@/lib/board'
 
 const ACTIVE: OfferStatus[] = ['saved', 'applied', 'hr_interview', 'tech_interview', 'offer']
-const FINISHED: OfferStatus[] = ['rejected', 'withdrawn']
 // PointerSensor would claim touches too and lose them to the browser pan (pointercancel).
 const touchActivation = { delay: 200, tolerance: 5 }
 // Enter is left free to open the offer details.
 const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
 // Columns inside the finished section only get a size once it opens mid-drag.
 const measuring = { droppable: { strategy: MeasuringStrategy.Always } }
+// Wide screens fit all five columns in a grid; narrow ones scroll sideways on a thin bar.
+// Snapping is off mid-drag, otherwise it fights dnd-kit's auto-scroll.
+const columnsRow =
+  'flex gap-4 overflow-x-auto [scrollbar-color:var(--color-hairline)_transparent] [scrollbar-width:thin] lg:grid lg:grid-cols-5 lg:overflow-visible'
 
 function announcements(t: TFunction, titleOf: (id: UniqueIdentifier) => string): Announcements {
   const column = (id: UniqueIdentifier) => t(`status.${id as OfferStatus}`)
@@ -50,6 +62,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   const { t } = useTranslation()
   const offers = useOffers()
   const moveOffer = useMoveOffer()
+  const archiveFinished = useArchiveFinished()
   const [dragged, setDragged] = useState<OfferRead | null>(null)
   const [finishedOpen, setFinishedOpen] = useState(false)
   const sensors = useSensors(
@@ -72,7 +85,8 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
 
   const data = offers.data
   const groups = groupByStatus(data)
-  const finishedCount = FINISHED.reduce((n, s) => n + groups[s].length, 0)
+  const finishedCount = FINISHED_STATUSES.reduce((n, s) => n + groups[s].length, 0)
+  const snap = dragged === null && 'snap-x snap-mandatory'
   const titleOf = (id: UniqueIdentifier) => data.find((o) => o.id === id)?.title ?? ''
 
   function onDragStart({ active }: DragStartEvent) {
@@ -106,25 +120,43 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
             {t('board.refreshFailed')}
           </p>
         )}
-        <div className="flex gap-4 overflow-x-auto pb-2">
+        <div className={cn(columnsRow, snap, 'pb-2 lg:pb-0')}>
           {ACTIVE.map((status) => (
             <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
           ))}
         </div>
-        <details
-          open={finishedOpen || dragged !== null}
-          onToggle={(e) => dragged === null && setFinishedOpen(e.currentTarget.open)}
-          className="group rounded-2xl border border-hairline"
-        >
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink">
-            {t('board.finished', { count: finishedCount })}
-          </summary>
-          <div className="flex gap-4 overflow-x-auto px-4 pb-4">
-            {FINISHED.map((status) => (
-              <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
-            ))}
-          </div>
-        </details>
+        <div className="relative">
+          <details
+            open={finishedOpen || dragged !== null}
+            onToggle={(e) => dragged === null && setFinishedOpen(e.currentTarget.open)}
+            className="group rounded-2xl border border-hairline"
+          >
+            <summary className="cursor-pointer py-3 pr-44 pl-4 text-sm font-medium text-ink">
+              {t('board.finished', { count: finishedCount })}
+            </summary>
+            <div className={cn(columnsRow, snap, 'scroll-px-4 px-4 pb-4')}>
+              {FINISHED_STATUSES.map((status) => (
+                <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
+              ))}
+            </div>
+          </details>
+          {/* Outside <summary>, so clicking it does not toggle the section. */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="absolute top-2 right-3"
+            disabled={finishedCount === 0 || archiveFinished.isPending}
+            onClick={() =>
+              archiveFinished.mutate(undefined, {
+                onSuccess: ({ archived }) =>
+                  toast.success(t('board.archivedCount', { count: archived })),
+                onError: () => toast.error(t('board.archiveAllFailed')),
+              })
+            }
+          >
+            {t('board.archiveAll')}
+          </Button>
+        </div>
       </div>
       <DragOverlay>{dragged && <CardBody offer={dragged} className="shadow-lg" />}</DragOverlay>
     </DndContext>
@@ -151,7 +183,7 @@ function Column({
       ref={setNodeRef}
       aria-label={label}
       className={cn(
-        'flex w-64 shrink-0 flex-col gap-3 rounded-2xl bg-muted/40 p-3 transition-colors',
+        'flex w-64 shrink-0 snap-start flex-col lg:w-auto lg:min-w-0 gap-3 rounded-2xl bg-muted/40 p-3 transition-colors',
         isOver && 'bg-muted',
       )}
     >
@@ -190,7 +222,7 @@ function CardBody({ offer, className }: { offer: OfferRead; className?: string }
   return (
     <article
       className={cn(
-        'cursor-grab rounded-xl border border-hairline bg-card p-3 text-sm active:cursor-grabbing',
+        'cursor-grab rounded-xl border border-hairline bg-card p-3 text-sm break-words active:cursor-grabbing',
         className,
       )}
     >

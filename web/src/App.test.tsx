@@ -111,4 +111,22 @@ describe('App', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(window.location.search).toBe('')
   })
+
+  it('opens the companies view from the view toggle', async () => {
+    mockSignedInWithOffer()
+    server.use(http.get('/api/companies', () => HttpResponse.json([])))
+    renderWithQuery(<App />)
+    await screen.findByText('Frontend Developer')
+
+    const group = screen.getByRole('group', { name: 'Widok' })
+    await userEvent.click(within(group).getByRole('button', { name: 'Firmy' }))
+
+    expect(
+      await screen.findByRole('columnheader', { name: 'Ostatnio sprawdzone' }),
+    ).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Firmy' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
 })

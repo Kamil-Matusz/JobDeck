@@ -1,21 +1,45 @@
 import { type FormEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
-import { type CompanyRead, useCreateCompany } from '@/api/hooks'
+import { type CompanyRead, useCreateCompany, useUpdateCompany } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-export function CompanyForm({ onCreated }: { onCreated: (company: CompanyRead) => void }) {
+type Props = {
+  company?: CompanyRead
+  withDetails?: boolean
+  onSaved: (company: CompanyRead) => void
+}
+
+export function CompanyForm({ company, withDetails, onSaved }: Props) {
   const { t } = useTranslation()
   const nameId = useId()
-  const [name, setName] = useState('')
+  const careersId = useId()
+  const notesId = useId()
+  const [name, setName] = useState(company?.name ?? '')
+  const [careersUrl, setCareersUrl] = useState(company?.careers_url ?? '')
+  const [notes, setNotes] = useState(company?.notes ?? '')
   const createCompany = useCreateCompany()
+  const updateCompany = useUpdateCompany()
+  const mutation = company ? updateCompany : createCompany
+  const showDetails = withDetails || company !== undefined
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    const company = await createCompany.mutateAsync({ name: name.trim(), notes: '' })
-    setName('')
-    onCreated(company)
+    const data = {
+      name: name.trim(),
+      careers_url: careersUrl.trim() || null,
+      notes,
+    }
+    const saved = company
+      ? await updateCompany.mutateAsync({ id: company.id, data })
+      : await createCompany.mutateAsync(data)
+    if (!company) {
+      setName('')
+      setCareersUrl('')
+      setNotes('')
+    }
+    onSaved(saved)
   }
 
   return (
@@ -25,15 +49,39 @@ export function CompanyForm({ onCreated }: { onCreated: (company: CompanyRead) =
       </label>
       <div className="flex gap-2">
         <Input id={nameId} required value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={createCompany.isPending}>
-          {t('company.add')}
-        </Button>
+        {!showDetails && (
+          <Button type="submit" variant="outline" disabled={mutation.isPending}>
+            {t('company.add')}
+          </Button>
+        )}
       </div>
-      {createCompany.error && (
+      {showDetails && (
+        <>
+          <label htmlFor={careersId} className="text-sm font-medium text-ink">
+            {t('company.careersUrl')}
+          </label>
+          <Input
+            id={careersId}
+            type="url"
+            value={careersUrl}
+            onChange={(e) => setCareersUrl(e.target.value)}
+          />
+          <label htmlFor={notesId} className="text-sm font-medium text-ink">
+            {t('company.notes')}
+          </label>
+          <Input id={notesId} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <div>
+            <Button type="submit" variant="outline" disabled={mutation.isPending}>
+              {company ? t('company.save') : t('company.add')}
+            </Button>
+          </div>
+        </>
+      )}
+      {mutation.error && (
         <p role="alert" className="text-sm text-destructive">
-          {createCompany.error instanceof ApiError && createCompany.error.status === 409
+          {mutation.error instanceof ApiError && mutation.error.status === 409
             ? t('company.duplicate')
-            : t('company.addFailed')}
+            : t('company.saveFailed')}
         </p>
       )}
     </form>

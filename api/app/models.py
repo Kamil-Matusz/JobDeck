@@ -25,6 +25,7 @@ class OfferStatus(StrEnum):
 
 
 STATUS_ORDER: list[OfferStatus] = list(OfferStatus)
+FINISHED_STATUSES: frozenset[OfferStatus] = frozenset({OfferStatus.rejected, OfferStatus.withdrawn})
 
 
 class WorkMode(StrEnum):
@@ -38,6 +39,7 @@ class Company(SQLModel, table=True):
     name: str = Field(unique=True)
     careers_url: str | None = None
     notes: str = ""
+    last_checked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     created_at: datetime = created_at_field()
 
 
@@ -60,6 +62,7 @@ class Offer(SQLModel, table=True):
     status: OfferStatus = Field(default=OfferStatus.saved, index=True)
     applied_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     notes: str = ""
+    archived_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     cv_document_id: int | None = Field(
         default=None, foreign_key="document.id", ondelete="SET NULL", index=True
     )

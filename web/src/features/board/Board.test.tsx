@@ -190,4 +190,74 @@ describe('Board', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(finished).not.toHaveAttribute('open'))
   })
+
+  describe('archive all', () => {
+    function mockArchive(status: number) {
+      let offers = [
+        offer({ id: 1, title: 'Odpadło', status: 'rejected' }),
+        offer({ id: 2, title: 'Czeka', status: 'saved' }),
+      ]
+      server.use(
+        http.get('/api/offers', () => HttpResponse.json(offers)),
+        http.post('/api/offers/archive-finished', () => {
+          if (status !== 200) return HttpResponse.json({ detail: 'boom' }, { status })
+          offers = offers.filter((o) => o.status !== 'rejected')
+          return HttpResponse.json({ archived: 1 })
+        }),
+      )
+    }
+
+    function renderBoard() {
+      renderWithQuery(
+        <>
+          <Board />
+          <Toaster />
+        </>,
+      )
+    }
+
+    it('archives all finished offers', async () => {
+      mockArchive(200)
+      renderBoard()
+      await screen.findByText('Zakończone (1)')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Archiwizuj wszystkie' }))
+
+      expect(await screen.findByText('Zarchiwizowane oferty: 1')).toBeInTheDocument()
+      expect(await screen.findByText('Zakończone (0)')).toBeInTheDocument()
+      expect(screen.getByText('Czeka')).toBeInTheDocument()
+    })
+
+    it('disables archive all when nothing is finished', async () => {
+      server.use(
+        http.get('/api/offers', () => HttpResponse.json([offer({ id: 2, status: 'saved' })])),
+      )
+      renderWithQuery(<Board />)
+      await screen.findByText('Zakończone (0)')
+
+      expect(screen.getByRole('button', { name: 'Archiwizuj wszystkie' })).toBeDisabled()
+    })
+
+    it('shows a toast when archive all fails', async () => {
+      mockArchive(500)
+      renderBoard()
+      await screen.findByText('Zakończone (1)')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Archiwizuj wszystkie' }))
+
+      expect(await screen.findByText('Nie udało się zarchiwizować ofert')).toBeInTheDocument()
+      expect(screen.getByText('Zakończone (1)')).toBeInTheDocument()
+    })
+
+    it('archive all does not toggle the finished section', async () => {
+      mockArchive(200)
+      renderBoard()
+      const finished = (await screen.findByText('Zakończone (1)')).closest('details')!
+
+      await userEvent.click(screen.getByRole('button', { name: 'Archiwizuj wszystkie' }))
+
+      await screen.findByText('Zakończone (0)')
+      expect(finished).not.toHaveAttribute('open')
+    })
+  })
 })

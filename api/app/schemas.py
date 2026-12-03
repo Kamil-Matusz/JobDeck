@@ -26,6 +26,7 @@ class CompanyRead(BaseModel):
     name: str
     careers_url: str | None
     notes: str
+    last_checked_at: datetime | None
     created_at: datetime
     offers_count: int
 
@@ -62,6 +63,7 @@ class OfferRead(BaseModel):
     status: OfferStatus
     applied_at: datetime | None
     notes: str
+    archived_at: datetime | None
     cv_document_id: int | None
     created_at: datetime
     updated_at: datetime
@@ -97,3 +99,7 @@ class OfferDetail(OfferRead):
 class OfferExists(BaseModel):
     detail: Literal["offer_exists"] = "offer_exists"
     existing_offer_id: int
+
+
+class ArchiveResult(BaseModel):
+    archived: int
