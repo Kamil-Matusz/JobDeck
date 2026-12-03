@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { STATUS_ORDER } from '@/lib/status'
+import { cn } from '@/lib/utils'
 
 function formatDate(iso: string | null, language: string) {
   return iso ? new Date(iso).toLocaleDateString(language) : '-'
@@ -91,8 +92,8 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
             )}
             {offers.data.map((offer) => (
               <TableRow key={offer.id}>
-                <TableCell>{offer.company_name}</TableCell>
-                <TableCell>
+                <TableCell className="max-sm:text-muted-foreground">{offer.company_name}</TableCell>
+                <TableCell className="max-sm:order-first max-sm:w-full">
                   <button
                     type="button"
                     onClick={() => onOpenOffer?.(offer.id)}
@@ -107,8 +108,20 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
                     {offer.archived_at && <Badge variant="secondary">{t('offer.archived')}</Badge>}
                   </div>
                 </TableCell>
-                <TableCell>{offer.source ?? '-'}</TableCell>
-                <TableCell>{formatDate(offer.applied_at, i18n.language)}</TableCell>
+                <TableCell
+                  className={cn('max-sm:text-muted-foreground', !offer.source && 'max-sm:hidden')}
+                >
+                  {offer.source ?? '-'}
+                </TableCell>
+                <TableCell
+                  data-label={t('table.appliedAt')}
+                  className={cn(
+                    'max-sm:text-muted-foreground',
+                    !offer.applied_at && 'max-sm:hidden',
+                  )}
+                >
+                  {formatDate(offer.applied_at, i18n.language)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

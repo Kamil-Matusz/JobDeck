@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatCheckedAgo, sortCompanies } from '@/lib/companies'
+import { cn } from '@/lib/utils'
 import { CompanyForm } from './CompanyForm'
 
 function CompanyRow({
@@ -37,8 +38,14 @@ function CompanyRow({
 
   return (
     <TableRow>
-      <TableCell className="font-medium text-ink">{company.name}</TableCell>
-      <TableCell className="max-w-xs truncate" title={company.careers_url ?? undefined}>
+      <TableCell className="font-medium text-ink max-sm:w-full">{company.name}</TableCell>
+      <TableCell
+        className={cn(
+          'max-w-xs truncate max-sm:w-full max-sm:max-w-none max-sm:whitespace-nowrap',
+          !company.careers_url && 'max-sm:hidden',
+        )}
+        title={company.careers_url ?? undefined}
+      >
         {company.careers_url ? (
           <a
             href={company.careers_url}
@@ -52,17 +59,25 @@ function CompanyRow({
           '-'
         )}
       </TableCell>
-      <TableCell>
+      <TableCell data-label={t('companies.colChecked')} className="max-sm:text-muted-foreground">
         {company.last_checked_at
           ? formatCheckedAgo(company.last_checked_at, now, i18n.language)
           : t('companies.never')}
       </TableCell>
-      <TableCell>{company.offers_count}</TableCell>
-      <TableCell className="max-w-xs truncate" title={company.notes || undefined}>
+      <TableCell data-label={t('companies.colOffers')} className="max-sm:text-muted-foreground">
+        {company.offers_count}
+      </TableCell>
+      <TableCell
+        className={cn(
+          'max-w-xs truncate max-sm:w-full max-sm:max-w-none max-sm:break-words',
+          !company.notes && 'max-sm:hidden',
+        )}
+        title={company.notes || undefined}
+      >
         {company.notes || '-'}
       </TableCell>
-      <TableCell>
-        <div className="flex gap-2">
+      <TableCell className="max-sm:mt-2 max-sm:w-full">
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="outline"
