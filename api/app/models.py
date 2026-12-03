@@ -38,6 +38,7 @@ class Company(SQLModel, table=True):
     name: str = Field(unique=True)
     careers_url: str | None = None
     notes: str = ""
+    last_checked_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     created_at: datetime = created_at_field()
 
 

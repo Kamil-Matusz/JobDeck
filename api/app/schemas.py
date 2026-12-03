@@ -26,6 +26,7 @@ class CompanyRead(BaseModel):
     name: str
     careers_url: str | None
     notes: str
+    last_checked_at: datetime | None
     created_at: datetime
     offers_count: int
 

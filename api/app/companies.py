@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from app.db import SessionDep
-from app.models import Company, Offer
+from app.models import Company, Offer, utcnow
 from app.schemas import CompanyCreate, CompanyRead, CompanyUpdate
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -58,6 +58,16 @@ def update_company(company_id: int, data: CompanyUpdate, session: SessionDep) ->
     company.sqlmodel_update(data.model_dump(exclude_unset=True))
     session.add(company)
     _commit_or_409(session)
+    session.refresh(company)
+    return _read(session, company)
+
+
+@router.post("/{company_id}/checked")
+def mark_checked(company_id: int, session: SessionDep) -> CompanyRead:
+    company = _get_or_404(session, company_id)
+    company.last_checked_at = utcnow()
+    session.add(company)
+    session.commit()
     session.refresh(company)
     return _read(session, company)
 
