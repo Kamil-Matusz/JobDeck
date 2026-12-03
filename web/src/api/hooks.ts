@@ -3,6 +3,49 @@ import { apiFetch } from './client'
 import type { components } from './schema'
 
 export type Me = components['schemas']['Me']
+export type CompanyRead = components['schemas']['CompanyRead']
+export type CompanyCreate = components['schemas']['CompanyCreate']
+export type OfferRead = components['schemas']['OfferRead']
+export type OfferCreate = components['schemas']['OfferCreate']
+export type OfferStatus = components['schemas']['OfferStatus']
+export type OfferFilters = { status?: OfferStatus }
+
+function post<T>(path: string, body: unknown) {
+  return apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) })
+}
+
+export function useOffers(filters: OfferFilters = {}) {
+  const params = new URLSearchParams()
+  if (filters.status) params.set('status', filters.status)
+  const query = params.size ? `?${params}` : ''
+  return useQuery({
+    queryKey: ['offers', filters],
+    queryFn: () => apiFetch<OfferRead[]>(`/api/offers${query}`),
+  })
+}
+
+export function useCompanies() {
+  return useQuery({
+    queryKey: ['companies'],
+    queryFn: () => apiFetch<CompanyRead[]>('/api/companies'),
+  })
+}
+
+export function useCreateOffer() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: OfferCreate) => post<OfferRead>('/api/offers', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['offers'] }),
+  })
+}
+
+export function useCreateCompany() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: CompanyCreate) => post<CompanyRead>('/api/companies', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
+  })
+}
 
 export function useMe() {
   return useQuery({

@@ -1,7 +1,17 @@
+import { useState } from 'react'
 import { useLogout, useMe } from '@/api/hooks'
 import { Wordmark } from '@/components/Wordmark'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { LoginGate } from '@/features/auth/LoginGate'
+import { OfferForm } from '@/features/offers/OfferForm'
+import { OffersTable } from '@/features/offers/OffersTable'
 
 export default function App() {
   return (
@@ -33,14 +43,34 @@ function AppShell() {
       </header>
       <main className="mx-auto max-w-6xl px-6 pt-10 pb-20 sm:px-10">
         <p className="eyebrow text-ink">Pulpit</p>
-        <h1 className="mt-4 font-heading text-5xl leading-[1.1] font-light text-ink sm:text-6xl">
-          Twoje rekrutacje
-        </h1>
-        <div className="mt-12 rounded-2xl border border-hairline bg-card p-8 sm:p-10">
-          <p className="text-lg text-ink">Tu pojawią się Twoje oferty.</p>
-          <p className="mt-2 text-muted-foreground">Tablica i tabela ofert są w przygotowaniu.</p>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
+          <h1 className="font-heading text-5xl leading-[1.1] font-light text-ink sm:text-6xl">
+            Twoje rekrutacje
+          </h1>
+          <NewOfferDialog />
+        </div>
+        <div className="mt-12 rounded-2xl border border-hairline bg-card p-6 sm:p-8">
+          <OffersTable />
         </div>
       </main>
     </div>
+  )
+}
+
+function NewOfferDialog() {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>Dodaj ofertę</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Nowa oferta</DialogTitle>
+        </DialogHeader>
+        <OfferForm onCreated={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
   )
 }

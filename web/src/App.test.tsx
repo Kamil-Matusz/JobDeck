@@ -19,6 +19,7 @@ describe('App', () => {
         loggedIn = false
         return new HttpResponse(null, { status: 204 })
       }),
+      http.get('/api/offers', () => HttpResponse.json([])),
     )
     renderWithQuery(<App />)
 
