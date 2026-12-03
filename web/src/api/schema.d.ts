@@ -125,6 +125,23 @@ export interface paths {
         patch: operations["update_company_api_companies__company_id__patch"];
         trace?: never;
     };
+    "/api/companies/{company_id}/checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Checked */
+        post: operations["mark_checked_api_companies__company_id__checked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/offers": {
         parameters: {
             query?: never;
@@ -247,6 +264,8 @@ export interface components {
             careers_url: string | null;
             /** Notes */
             notes: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
             /**
              * Created At
              * Format: date-time
@@ -662,6 +681,37 @@ export interface operations {
                 "application/json": components["schemas"]["CompanyUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_checked_api_companies__company_id__checked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

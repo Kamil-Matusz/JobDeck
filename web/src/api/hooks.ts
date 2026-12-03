@@ -8,6 +8,7 @@ import type { components } from './schema'
 export type Me = components['schemas']['Me']
 export type CompanyRead = components['schemas']['CompanyRead']
 export type CompanyCreate = components['schemas']['CompanyCreate']
+export type CompanyUpdate = components['schemas']['CompanyUpdate']
 export type OfferRead = components['schemas']['OfferRead']
 export type OfferCreate = components['schemas']['OfferCreate']
 export type OfferStatus = components['schemas']['OfferStatus']
@@ -143,6 +144,32 @@ export function useCreateCompany() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: CompanyCreate) => post<CompanyRead>('/api/companies', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
+  })
+}
+
+export function useUpdateCompany() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: CompanyUpdate }) =>
+      send<CompanyRead>('PATCH', `/api/companies/${id}`, data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
+  })
+}
+
+export function useDeleteCompany() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => apiFetch<void>(`/api/companies/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
+  })
+}
+
+export function useMarkCompanyChecked() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<CompanyRead>(`/api/companies/${id}/checked`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['companies'] }),
   })
 }

@@ -3,13 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import type { CompanyRead } from '@/api/hooks'
+import { company } from '@/test/companies'
 import { server } from '@/test/msw'
 import { renderWithQuery } from '@/test/render'
 import { OfferForm } from './OfferForm'
-
-function company(id: number, name: string): CompanyRead {
-  return { id, name, careers_url: null, notes: '', created_at: '2026-12-01T10:00:00Z', offers_count: 0 }
-}
 
 function mockCompanies(initial: CompanyRead[]) {
   const companies = [...initial]
@@ -17,7 +14,7 @@ function mockCompanies(initial: CompanyRead[]) {
     http.get('/api/companies', () => HttpResponse.json(companies)),
     http.post('/api/companies', async ({ request }) => {
       const body = (await request.json()) as { name: string }
-      const created = company(companies.length + 1, body.name)
+      const created = company({ id: companies.length + 1, name: body.name })
       companies.push(created)
       return HttpResponse.json(created, { status: 201 })
     }),
@@ -43,7 +40,7 @@ async function fillOffer(title: string, url: string) {
 
 describe('OfferForm', () => {
   it('sends the chosen company, title and url', async () => {
-    mockCompanies([company(1, 'Acme'), company(2, 'Globex')])
+    mockCompanies([company({ id: 1, name: 'Acme' }), company({ id: 2, name: 'Globex' })])
     const sent = captureOfferPost()
     renderWithQuery(<OfferForm />)
 
@@ -59,7 +56,7 @@ describe('OfferForm', () => {
   })
 
   it('creates a new company inline and uses it for the offer', async () => {
-    mockCompanies([company(1, 'Acme')])
+    mockCompanies([company({ id: 1, name: 'Acme' })])
     const sent = captureOfferPost()
     renderWithQuery(<OfferForm />)
 
@@ -79,7 +76,7 @@ describe('OfferForm', () => {
   })
 
   it('links to the existing offer when the url is already on the list', async () => {
-    mockCompanies([company(1, 'Acme')])
+    mockCompanies([company({ id: 1, name: 'Acme' })])
     server.use(
       http.post('/api/offers', () =>
         HttpResponse.json({ detail: 'offer_exists', existing_offer_id: 7 }, { status: 409 }),
@@ -98,7 +95,7 @@ describe('OfferForm', () => {
   })
 
   it('opens the existing offer in place instead of reloading the page', async () => {
-    mockCompanies([company(1, 'Acme')])
+    mockCompanies([company({ id: 1, name: 'Acme' })])
     server.use(
       http.post('/api/offers', () =>
         HttpResponse.json({ detail: 'offer_exists', existing_offer_id: 7 }, { status: 409 }),
