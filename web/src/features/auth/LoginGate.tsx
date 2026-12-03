@@ -1,0 +1,105 @@
+import { ArrowRight } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ApiError } from '@/api/client'
+import { useMe } from '@/api/hooks'
+import { Wordmark } from '@/components/Wordmark'
+import { Button } from '@/components/ui/button'
+
+export function LoginGate({ children }: { children: ReactNode }) {
+  const me = useMe()
+
+  if (me.isPending) return <Loading />
+  if (me.error instanceof ApiError && me.error.status === 401) return <LoginScreen />
+  if (me.isError) return <ApiDown retrying={me.isFetching} onRetry={() => me.refetch()} />
+  return children
+}
+
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <main className="flex min-h-svh flex-col bg-canvas">
+      <header className="px-6 py-6 sm:px-10">
+        <Wordmark />
+      </header>
+      <section className="flex flex-1 items-center px-6 pb-16 sm:px-10">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
+      </section>
+    </main>
+  )
+}
+
+function Loading() {
+  return (
+    <Page>
+      <p role="status" className="text-sm text-muted-foreground">
+        Ładowanie…
+      </p>
+    </Page>
+  )
+}
+
+function LoginScreen() {
+  return (
+    <Page>
+      <div className="grid items-center gap-16 lg:grid-cols-[1.15fr_1fr]">
+        <div>
+          <p className="eyebrow text-ink">Prywatny tracker rekrutacji</p>
+          <h1 className="mt-6 font-heading text-5xl leading-[1.05] font-light text-ink sm:text-7xl xl:text-[88px]">
+            Każda rekrutacja <em className="font-light">na swoim miejscu.</em>
+          </h1>
+          <p className="mt-6 max-w-md font-heading text-xl leading-snug font-extralight text-stone sm:text-2xl">
+            Oferty, statusy i wersje CV — od zapisanego linku po ostatnią rozmowę.
+          </p>
+          <Button asChild size="lg" className="mt-10">
+            <a href="/api/auth/login">
+              Zaloguj przez Google
+              <ArrowRight data-icon="inline-end" aria-hidden />
+            </a>
+          </Button>
+          <p className="mt-6 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+            Dostęp ma tylko właściciel. JobDeck widzi na Twoim Dysku wyłącznie pliki CV, które sam
+            utworzył.
+          </p>
+        </div>
+        <DeckIllustration />
+      </div>
+    </Page>
+  )
+}
+
+function DeckIllustration() {
+  return (
+    <div aria-hidden className="relative mx-auto hidden h-[19rem] w-full max-w-sm lg:block">
+      <div className="absolute inset-x-8 top-0 h-56 rotate-3 rounded-2xl bg-sage-pale px-6 py-4">
+        <p className="eyebrow text-forest">Rozmowa HR</p>
+      </div>
+      <div className="absolute inset-x-4 top-10 h-56 -rotate-2 rounded-2xl bg-gold-pale px-6 py-4">
+        <p className="eyebrow text-gold-deep">Wysłane</p>
+      </div>
+      <div className="absolute inset-x-0 top-20 h-56 rounded-2xl border border-hairline bg-card p-6 shadow-float">
+        <p className="eyebrow text-clay">Oferta</p>
+        <p className="mt-5 text-xl text-ink">Frontend Developer</p>
+        <p className="mt-1 text-sm text-muted-foreground">Przykładowa Firma · zdalnie</p>
+        <div className="mt-8 border-t border-hairline pt-4 text-[13px] text-muted-foreground">
+          CV: frontend-2026.pdf
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ApiDown({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+  return (
+    <Page>
+      <div className="max-w-xl">
+        <p className="eyebrow text-ink">Brak połączenia</p>
+        <h1 className="mt-6 font-heading text-4xl leading-tight font-light text-ink sm:text-5xl">
+          Nie udało się połączyć z serwerem.
+        </h1>
+        <p className="mt-4 text-muted-foreground">Sprawdź, czy API działa, i spróbuj ponownie.</p>
+        <Button variant="secondary" className="mt-8" disabled={retrying} onClick={onRetry}>
+          Spróbuj ponownie
+        </Button>
+      </div>
+    </Page>
+  )
+}

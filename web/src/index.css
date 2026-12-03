@@ -1,40 +1,113 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/inter";
+
+/* Tokeny z DESIGN.md: ciepły papier, kamienna neutralna, jeden niebieski na główną akcję */
+@theme {
+  --color-canvas: #f7f1e8;
+  --color-ink: #1c1b1a;
+  --color-stone: #4a4741;
+  --color-clay: #6b443d;
+  --color-espresso: #39221e;
+  --color-gold: #af751b;
+  --color-ochre: #bc924c;
+  --color-gold-soft: #ddaa61;
+  --color-gold-pale: #ddbe78;
+  --color-gold-deep: #684d07;
+  --color-forest: #224228;
+  --color-olive: #5c6f5d;
+  --color-sage: #849671;
+  --color-sage-mute: #7b886d;
+  --color-sage-pale: #ced4b8;
+  --color-silver: #cccac7;
+  --color-hairline: #e1dcd3;
+  --color-ash: #838280;
+  --color-mute: #a8a5a0;
+
+  --shadow-soft: 0 1px 2px rgb(57 34 30 / 0.04), 0 4px 16px rgb(57 34 30 / 0.06);
+  --shadow-float: 0 2px 4px rgb(57 34 30 / 0.05), 0 12px 32px rgb(57 34 30 / 0.1);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Fraunces Variable", ui-serif, Georgia, serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 40px;
+}
+
 :root {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #1f2330;
-  background: #f6f7fb;
+  --background: #f7f1e8;
+  --foreground: #1c1b1a;
+  --card: #ffffff;
+  --card-foreground: #1c1b1a;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b1a;
+  --primary: #2a72de;
+  --primary-foreground: #ffffff;
+  --secondary: #4a4741;
+  --secondary-foreground: #ffffff;
+  --muted: #efe8dc;
+  --muted-foreground: #6e6b66;
+  --accent: #efe8dc;
+  --accent-foreground: #1c1b1a;
+  --destructive: #e33a22;
+  --border: #e1dcd3;
+  --input: #d5cec2;
+  --ring: #4a4741;
+  --chart-1: #af751b;
+  --chart-2: #5c6f5d;
+  --chart-3: #6b443d;
+  --chart-4: #ddbe78;
+  --chart-5: #849671;
+  --radius: 12px;
 }
 
-body {
-  margin: 0;
+@utility eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
 
-.app {
-  max-width: 640px;
-  margin: 15vh auto 0;
-  padding: 0 1.5rem;
-}
-
-.app h1 {
-  margin: 0 0 0.25rem;
-  font-size: 2.5rem;
-  color: #4f46e5;
-}
-
-.api {
-  display: inline-block;
-  margin-top: 1rem;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  font-size: 0.875rem;
-  background: #e5e7eb;
-}
-
-.api--ok {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.api--down {
-  background: #fee2e2;
-  color: #991b1b;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }

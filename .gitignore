@@ -22,6 +22,8 @@ dist/
 # Skille agentów (odtwarzane z skills-lock.json)
 .agents/
 .claude/skills/
+/oura
+DESIGN.md
 
 # IDE / system
 .idea/
