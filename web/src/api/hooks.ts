@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { moveOffer } from '@/lib/board'
 import { apiFetch } from './client'
 import type { components } from './schema'
 
@@ -36,6 +38,30 @@ export function useCreateOffer() {
   return useMutation({
     mutationFn: (data: OfferCreate) => post<OfferRead>('/api/offers', data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['offers'] }),
+  })
+}
+
+export function useMoveOffer() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: OfferStatus }) =>
+      apiFetch<OfferRead>(`/api/offers/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['offers'] })
+      const previous = queryClient.getQueriesData<OfferRead[]>({ queryKey: ['offers'] })
+      queryClient.setQueriesData<OfferRead[]>({ queryKey: ['offers'] }, (offers) =>
+        offers ? moveOffer(offers, id, status) : offers,
+      )
+      return { previous }
+    },
+    onError: (_error, _vars, context) => {
+      for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data)
+      toast.error('Nie udało się zmienić statusu')
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['offers'] }),
   })
 }
 

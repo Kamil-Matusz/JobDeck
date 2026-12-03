@@ -2,30 +2,10 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import type { OfferRead } from '@/api/hooks'
 import { server } from '@/test/msw'
+import { offer } from '@/test/offers'
 import { renderWithQuery } from '@/test/render'
 import { OffersTable } from './OffersTable'
-
-function offer(overrides: Partial<OfferRead>): OfferRead {
-  return {
-    id: 1,
-    company_id: 1,
-    company_name: 'Acme',
-    title: 'Frontend Developer',
-    url: 'https://acme.pl/praca/1',
-    salary_text: null,
-    work_mode: null,
-    source: null,
-    status: 'saved',
-    applied_at: null,
-    notes: '',
-    cv_document_id: null,
-    created_at: '2026-11-01T10:00:00Z',
-    updated_at: '2026-11-01T10:00:00Z',
-    ...overrides,
-  }
-}
 
 const OFFERS = [
   offer({

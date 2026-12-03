@@ -10,6 +10,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { LoginGate } from '@/features/auth/LoginGate'
+import { Board } from '@/features/board/Board'
 import { OfferForm } from '@/features/offers/OfferForm'
 import { OffersTable } from '@/features/offers/OffersTable'
 
@@ -21,8 +22,11 @@ export default function App() {
   )
 }
 
+type View = 'board' | 'table'
+
 function AppShell() {
   const { data: me } = useMe()
+  const [view, setView] = useState<View>('board')
   const logout = useLogout()
 
   return (
@@ -49,8 +53,32 @@ function AppShell() {
           </h1>
           <NewOfferDialog />
         </div>
-        <div className="mt-12 rounded-2xl border border-hairline bg-card p-6 sm:p-8">
-          <OffersTable />
+        <div className="mt-10 flex gap-2" role="group" aria-label="Widok">
+          <Button
+            variant={view === 'board' ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={view === 'board'}
+            onClick={() => setView('board')}
+          >
+            Tablica
+          </Button>
+          <Button
+            variant={view === 'table' ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={view === 'table'}
+            onClick={() => setView('table')}
+          >
+            Tabela
+          </Button>
+        </div>
+        <div className="mt-6">
+          {view === 'board' ? (
+            <Board />
+          ) : (
+            <div className="rounded-2xl border border-hairline bg-card p-6 sm:p-8">
+              <OffersTable />
+            </div>
+          )}
         </div>
       </main>
     </div>
