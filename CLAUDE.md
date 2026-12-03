@@ -10,7 +10,7 @@ The repo is at an early scaffold stage. The source of truth for what to build ne
 - Spec: `docs/superpowers/specs/2026-12-01-jobdeck-design.md` (data model, statuses, security rules)
 - Plan: `docs/superpowers/plans/2026-12-01-jobdeck.md` (Tasks 0-12 with exact endpoint contracts, test names, and file layout). Execute it task-by-task, TDD-style, as its header instructs.
 
-Docs, UI strings, and comments are in Polish; keep user-facing text in Polish.
+Docs and comments are in Polish. The UI is bilingual (Polish default, English) via `react-i18next`: never hardcode user-facing text in components; add the key to `web/src/i18n/pl.ts` and its translation to `en.ts` (typed as `typeof pl`, so a missing key fails `tsc`).
 
 Where the plan and the repo disagree, the repo wins: the dev database is named `jobdeck` (not `tracker`), tests use Testcontainers instead of a `*_test` database, Python runs only in Docker (no local Python/uv), and the frontend uses React 19, TypeScript 7, Vite 8, oxlint.
 
@@ -34,7 +34,7 @@ Web (`web/`, Node 22):
 npm install
 npm run dev                             # http://localhost:5173, proxies /api -> :8000
 npm test                                # vitest run
-npx vitest run src/App.test.tsx -t "unavailable"   # single test
+npx vitest run src/features/auth/LoginGate.test.tsx -t "401"   # single test
 npm run lint                            # oxlint
 npm run typecheck                       # tsc -b
 npm run build
@@ -50,7 +50,7 @@ CI (`.github/workflows/ci.yml`) runs the `api` job only on changes under `api/**
 - **Auth model (planned).** Google OAuth via Authlib, only `ALLOWED_EMAIL` may log in. All routes except `/api/health` and `/api/auth/*` require `require_user`. The Google refresh token is stored Fernet-encrypted in `GoogleCredential(id=1)`. The only Drive scope allowed is `drive.file`; never request broader Drive access.
 - **Drive (planned).** Only the backend talks to Drive, through a `DriveClient` Protocol so tests inject a fake (`fake_drive` fixture). `DriveAuthError` maps to `401 {"detail": "google_reauth_required"}`, which the frontend turns into a "reconnect Google" button. CV uploads are validated (PDF, ≤ 4 MB) before any Drive call.
 - **Test DB.** `tests/conftest.py` starts `postgres:16` via Testcontainers once per session and runs `create_all` (models must be imported before that); fixtures: `engine`, `session` (`TRUNCATE ... RESTART IDENTITY CASCADE` of all tables first), `client` (`get_session` overridden with that session). `app/db.py` holds the module-level `engine` and `get_session()`.
-- **Frontend API access.** All requests go through `apiFetch` in `web/src/api/client.ts` (includes credentials, throws `ApiError{status, detail}`). Types are planned to be generated from the backend OpenAPI (`npm run gen:api` → `src/api/schema.d.ts`).
+- **Frontend API access.** All requests go through `apiFetch` in `web/src/api/client.ts` (includes credentials, throws `ApiError{status, detail}`). Types are generated from the backend OpenAPI with the API running (`npm run gen:api` → `src/api/schema.d.ts`, run via `npx openapi-typescript@7` because it does not accept TypeScript 7 as a peer). Tests mock HTTP with MSW (`src/test/msw.ts`, unhandled requests fail) and render through `renderWithQuery` (`src/test/render.tsx`); `src/test/setup.ts` pins the language to `pl` before and after each test, so tests query Polish text. UI tokens live in `src/index.css`; the root `DESIGN.md` they came from is a local, git-ignored reference that may be absent, so treat `index.css` as the source of truth.
 
 The plan's "Review Focus" section lists the edge cases that must have tests (duplicate offer URL → 409 with `existing_offer_id`, Google reauth, Polish characters and `/` in CV filenames, upload rejection before Drive, kanban rollback on failed drag).
 

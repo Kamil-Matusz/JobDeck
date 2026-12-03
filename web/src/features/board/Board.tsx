@@ -1,0 +1,201 @@
+import {
+  type Announcements,
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  type DragStartEvent,
+  KeyboardSensor,
+  MeasuringStrategy,
+  MouseSensor,
+  TouchSensor,
+  type UniqueIdentifier,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import type { TFunction } from 'i18next'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { type OfferRead, type OfferStatus, useMoveOffer, useOffers } from '@/api/hooks'
+import { cn } from '@/lib/utils'
+import { groupByStatus } from '@/lib/board'
+
+const ACTIVE: OfferStatus[] = ['saved', 'applied', 'hr_interview', 'tech_interview', 'offer']
+const FINISHED: OfferStatus[] = ['rejected', 'withdrawn']
+// PointerSensor would claim touches too and lose them to the browser pan (pointercancel).
+const touchActivation = { delay: 200, tolerance: 5 }
+// Enter is left free to open the offer details.
+const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
+// Columns inside the finished section only get a size once it opens mid-drag.
+const measuring = { droppable: { strategy: MeasuringStrategy.Always } }
+
+function announcements(t: TFunction, titleOf: (id: UniqueIdentifier) => string): Announcements {
+  const column = (id: UniqueIdentifier) => t(`status.${id as OfferStatus}`)
+  return {
+    onDragStart: ({ active }) => t('board.srDragStart', { title: titleOf(active.id) }),
+    onDragOver: ({ active, over }) =>
+      over
+        ? t('board.srDragOver', { title: titleOf(active.id), column: column(over.id) })
+        : t('board.srDragOutside', { title: titleOf(active.id) }),
+    onDragEnd: ({ active, over }) =>
+      over
+        ? t('board.srDropIn', { title: titleOf(active.id), column: column(over.id) })
+        : t('board.srDrop', { title: titleOf(active.id) }),
+    onDragCancel: ({ active }) => t('board.srCancel', { title: titleOf(active.id) }),
+  }
+}
+
+export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
+  const { t } = useTranslation()
+  const offers = useOffers()
+  const moveOffer = useMoveOffer()
+  const [dragged, setDragged] = useState<OfferRead | null>(null)
+  const [finishedOpen, setFinishedOpen] = useState(false)
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: touchActivation }),
+    useSensor(KeyboardSensor, { keyboardCodes }),
+  )
+
+  if (!offers.data) {
+    return offers.isError ? (
+      <p role="alert" className="text-sm text-destructive">
+        {t('board.loadFailed')}
+      </p>
+    ) : (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t('common.loading')}
+      </p>
+    )
+  }
+
+  const data = offers.data
+  const groups = groupByStatus(data)
+  const finishedCount = FINISHED.reduce((n, s) => n + groups[s].length, 0)
+  const titleOf = (id: UniqueIdentifier) => data.find((o) => o.id === id)?.title ?? ''
+
+  function onDragStart({ active }: DragStartEvent) {
+    setDragged(data.find((o) => o.id === active.id) ?? null)
+  }
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    setDragged(null)
+    if (!over) return
+    const offer = data.find((o) => o.id === Number(active.id))
+    const to = over.id as OfferStatus
+    if (!offer || offer.status === to) return
+    moveOffer.mutate({ id: offer.id, status: to })
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      measuring={measuring}
+      accessibility={{
+        announcements: announcements(t, titleOf),
+        screenReaderInstructions: { draggable: t('board.srInstructions') },
+      }}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setDragged(null)}
+    >
+      <div className="grid gap-6">
+        {offers.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('board.refreshFailed')}
+          </p>
+        )}
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          {ACTIVE.map((status) => (
+            <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
+          ))}
+        </div>
+        <details
+          open={finishedOpen || dragged !== null}
+          onToggle={(e) => dragged === null && setFinishedOpen(e.currentTarget.open)}
+          className="group rounded-2xl border border-hairline"
+        >
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink">
+            {t('board.finished', { count: finishedCount })}
+          </summary>
+          <div className="flex gap-4 overflow-x-auto px-4 pb-4">
+            {FINISHED.map((status) => (
+              <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
+            ))}
+          </div>
+        </details>
+      </div>
+      <DragOverlay>{dragged && <CardBody offer={dragged} className="shadow-lg" />}</DragOverlay>
+    </DndContext>
+  )
+}
+
+type OnOpen = ((id: number) => void) | undefined
+
+function Column({
+  status,
+  offers,
+  onOpen,
+}: {
+  status: OfferStatus
+  offers: OfferRead[]
+  onOpen: OnOpen
+}) {
+  const { t } = useTranslation()
+  const { setNodeRef, isOver } = useDroppable({ id: status })
+  const label = t(`status.${status}`)
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={label}
+      className={cn(
+        'flex w-64 shrink-0 flex-col gap-3 rounded-2xl bg-muted/40 p-3 transition-colors',
+        isOver && 'bg-muted',
+      )}
+    >
+      <h2 className="flex items-baseline justify-between px-1 text-sm font-medium text-ink">
+        {label}
+        <span className="text-xs text-muted-foreground">{offers.length}</span>
+      </h2>
+      {offers.map((offer) => (
+        <Card key={offer.id} offer={offer} onOpen={onOpen} />
+      ))}
+    </section>
+  )
+}
+
+function Card({ offer, onOpen }: { offer: OfferRead; onOpen: OnOpen }) {
+  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: offer.id })
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      onClick={() => onOpen?.(offer.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !isDragging) onOpen?.(offer.id)
+        else listeners?.onKeyDown?.(e)
+      }}
+      className="touch-manipulation rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <CardBody offer={offer} className={cn(isDragging && 'opacity-40')} />
+    </div>
+  )
+}
+
+function CardBody({ offer, className }: { offer: OfferRead; className?: string }) {
+  return (
+    <article
+      className={cn(
+        'cursor-grab rounded-xl border border-hairline bg-card p-3 text-sm active:cursor-grabbing',
+        className,
+      )}
+    >
+      <p className="font-medium text-ink">{offer.title}</p>
+      <p className="mt-1 text-muted-foreground">{offer.company_name}</p>
+    </article>
+  )
+}

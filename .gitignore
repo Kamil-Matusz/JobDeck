@@ -23,6 +23,10 @@ dist/
 .agents/
 .claude/skills/
 
+# Lokalne materiały referencyjne do designu (oura/DESIGN.md)
+/oura
+DESIGN.md
+
 # IDE / system
 .idea/
 .vscode/*
