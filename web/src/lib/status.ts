@@ -9,3 +9,5 @@ export const STATUS_ORDER: OfferStatus[] = [
   'rejected',
   'withdrawn',
 ]
+
+export const FINISHED_STATUSES: OfferStatus[] = ['rejected', 'withdrawn']

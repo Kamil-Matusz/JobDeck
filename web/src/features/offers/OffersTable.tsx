@@ -20,8 +20,10 @@ function formatDate(iso: string | null, language: string) {
 export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
   const { t, i18n } = useTranslation()
   const filterId = useId()
+  const archivedId = useId()
   const [status, setStatus] = useState<OfferStatus | ''>('')
-  const offers = useOffers(status ? { status } : {})
+  const [includeArchived, setIncludeArchived] = useState(false)
+  const offers = useOffers({ status: status || undefined, includeArchived })
 
   return (
     <div className="grid gap-4">
@@ -42,6 +44,16 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
             </option>
           ))}
         </NativeSelect>
+        <input
+          id={archivedId}
+          type="checkbox"
+          checked={includeArchived}
+          onChange={(e) => setIncludeArchived(e.target.checked)}
+          className="ml-3 size-4 accent-ink"
+        />
+        <label htmlFor={archivedId} className="text-sm text-ink">
+          {t('table.showArchived')}
+        </label>
       </div>
 
       {offers.isPending && (
@@ -86,7 +98,10 @@ export function OffersTable({ onOpenOffer }: { onOpenOffer?: (id: number) => voi
                   </button>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="outline">{t(`status.${offer.status}`)}</Badge>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant="outline">{t(`status.${offer.status}`)}</Badge>
+                    {offer.archived_at && <Badge variant="secondary">{t('offer.archived')}</Badge>}
+                  </div>
                 </TableCell>
                 <TableCell>{offer.source ?? '-'}</TableCell>
                 <TableCell>{formatDate(offer.applied_at, i18n.language)}</TableCell>

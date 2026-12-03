@@ -15,7 +15,8 @@ export type OfferStatus = components['schemas']['OfferStatus']
 export type OfferDetail = components['schemas']['OfferDetail']
 export type OfferUpdate = components['schemas']['OfferUpdate']
 export type DocumentRead = components['schemas']['DocumentRead']
-export type OfferFilters = { status?: OfferStatus }
+export type ArchiveResult = components['schemas']['ArchiveResult']
+export type OfferFilters = { status?: OfferStatus; includeArchived?: boolean }
 
 function send<T>(method: string, path: string, body: unknown) {
   return apiFetch<T>(path, { method, body: JSON.stringify(body) })
@@ -41,6 +42,40 @@ export function useUpdateOffer(id: number) {
         queryClient.invalidateQueries({ queryKey: ['offer', id] }),
         queryClient.invalidateQueries({ queryKey: ['offers'] }),
       ]),
+  })
+}
+
+function useOfferAction(id: number, action: 'archive' | 'unarchive') {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<OfferRead>(`/api/offers/${id}/${action}`, { method: 'POST' }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['offer', id] }),
+        queryClient.invalidateQueries({ queryKey: ['offers'] }),
+      ]),
+  })
+}
+
+export function useArchiveOffer(id: number) {
+  return useOfferAction(id, 'archive')
+}
+
+export function useUnarchiveOffer(id: number) {
+  return useOfferAction(id, 'unarchive')
+}
+
+export function useDeleteOffer(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<void>(`/api/offers/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['offer', id] })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['offers'] }),
+        queryClient.invalidateQueries({ queryKey: ['companies'] }),
+      ])
+    },
   })
 }
 
@@ -80,10 +115,19 @@ export function useSetOfferCv(offerId: number) {
 export function useOffers(filters: OfferFilters = {}) {
   const params = new URLSearchParams()
   if (filters.status) params.set('status', filters.status)
+  if (filters.includeArchived) params.set('include_archived', 'true')
   const query = params.size ? `?${params}` : ''
   return useQuery({
     queryKey: ['offers', filters],
     queryFn: () => apiFetch<OfferRead[]>(`/api/offers${query}`),
+  })
+}
+
+export function useArchiveFinished() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<ArchiveResult>('/api/offers/archive-finished', { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['offers'] }),
   })
 }
 

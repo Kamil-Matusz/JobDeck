@@ -1,11 +1,30 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type OfferDetail, useOffer, useUpdateOffer } from '@/api/hooks'
+import { toast } from 'sonner'
+import {
+  type OfferDetail,
+  useArchiveOffer,
+  useDeleteOffer,
+  useOffer,
+  useUnarchiveOffer,
+  useUpdateOffer,
+} from '@/api/hooks'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CvPicker } from '@/features/cv/CvPicker'
+import { FINISHED_STATUSES } from '@/lib/status'
 
 type Props = { offerId: number | null; onClose: () => void }
 
@@ -13,13 +32,13 @@ export function OfferDrawer({ offerId, onClose }: Props) {
   return (
     <Sheet open={offerId !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        {offerId !== null && <OfferDetails offerId={offerId} />}
+        {offerId !== null && <OfferDetails offerId={offerId} onClose={onClose} />}
       </SheetContent>
     </Sheet>
   )
 }
 
-function OfferDetails({ offerId }: { offerId: number }) {
+function OfferDetails({ offerId, onClose }: { offerId: number; onClose: () => void }) {
   const { t } = useTranslation()
   const offer = useOffer(offerId)
 
@@ -44,6 +63,7 @@ function OfferDetails({ offerId }: { offerId: number }) {
       <div className="grid gap-8 px-4 pb-8">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="outline">{t(`status.${data.status}`)}</Badge>
+          {data.archived_at && <Badge variant="secondary">{t('offer.archived')}</Badge>}
           {data.salary_text && <span className="text-muted-foreground">{data.salary_text}</span>}
           {data.source && <span className="text-muted-foreground">{data.source}</span>}
         </div>
@@ -69,8 +89,79 @@ function OfferDetails({ offerId }: { offerId: number }) {
           <CvPicker offerId={data.id} currentId={data.cv_document_id} />
         </section>
         <History history={data.history} />
+        <OfferActions offer={data} onDeleted={onClose} />
       </div>
     </>
+  )
+}
+
+function OfferActions({ offer, onDeleted }: { offer: OfferDetail; onDeleted: () => void }) {
+  const { t } = useTranslation()
+  const archive = useArchiveOffer(offer.id)
+  const unarchive = useUnarchiveOffer(offer.id)
+  const remove = useDeleteOffer(offer.id)
+  const [confirming, setConfirming] = useState(false)
+  const busy = archive.isPending || unarchive.isPending || remove.isPending
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      {offer.archived_at ? (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            unarchive.mutate(undefined, { onError: () => toast.error(t('offer.unarchiveFailed')) })
+          }
+        >
+          {t('offer.unarchive')}
+        </Button>
+      ) : (
+        FINISHED_STATUSES.includes(offer.status) && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              archive.mutate(undefined, { onError: () => toast.error(t('offer.archiveFailed')) })
+            }
+          >
+            {t('offer.archive')}
+          </Button>
+        )
+      )}
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogTrigger asChild>
+          <Button variant="destructive" disabled={busy}>
+            {t('offer.delete')}
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-md" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{t('offer.deleteTitle')}</DialogTitle>
+            <DialogDescription>{t('offer.deleteDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">{t('offer.deleteCancel')}</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() =>
+                remove.mutate(undefined, {
+                  onSuccess: () => {
+                    setConfirming(false)
+                    onDeleted()
+                  },
+                  onError: () => toast.error(t('offer.deleteFailed')),
+                })
+              }
+            >
+              {t('offer.delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }
 

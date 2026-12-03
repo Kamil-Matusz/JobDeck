@@ -53,4 +53,63 @@ describe('OffersTable', () => {
     await expect.poll(() => screen.queryByText('Data Engineer')).toBeNull()
     expect(screen.getByText('Frontend Developer')).toBeInTheDocument()
   })
+
+  describe('archived offers', () => {
+    const ARCHIVED = offer({
+      id: 3,
+      title: 'Stara oferta',
+      status: 'rejected',
+      archived_at: '2026-12-01T10:00:00Z',
+    })
+
+    function mockWithArchived(searches: string[]) {
+      server.use(
+        http.get('/api/offers', ({ request }) => {
+          const params = new URL(request.url).searchParams
+          searches.push(new URL(request.url).search)
+          const status = params.get('status')
+          const all = params.get('include_archived') === 'true' ? [...OFFERS, ARCHIVED] : OFFERS
+          return HttpResponse.json(status ? all.filter((o) => o.status === status) : all)
+        }),
+      )
+    }
+
+    it('hides archived by default', async () => {
+      const searches: string[] = []
+      mockWithArchived(searches)
+      renderWithQuery(<OffersTable />)
+      await screen.findByText('Data Engineer')
+
+      expect(searches).toEqual([''])
+      expect(screen.queryByText('Stara oferta')).not.toBeInTheDocument()
+    })
+
+    it('shows archived when toggled', async () => {
+      const searches: string[] = []
+      mockWithArchived(searches)
+      renderWithQuery(<OffersTable />)
+      await screen.findByText('Data Engineer')
+
+      await userEvent.click(screen.getByLabelText('Pokaż zarchiwizowane'))
+
+      await expect.poll(() => searches.at(-1)).toBe('?include_archived=true')
+      const archivedRow = (await screen.findByText('Stara oferta')).closest('tr')!
+      expect(within(archivedRow).getByText('Zarchiwizowana')).toBeInTheDocument()
+      const activeRow = screen.getByText('Data Engineer').closest('tr')!
+      expect(within(activeRow).queryByText('Zarchiwizowana')).not.toBeInTheDocument()
+    })
+
+    it('combines status filter with archived', async () => {
+      const searches: string[] = []
+      mockWithArchived(searches)
+      renderWithQuery(<OffersTable />)
+      await screen.findByText('Data Engineer')
+
+      await userEvent.selectOptions(screen.getByLabelText('Status'), 'Odrzucone')
+      await userEvent.click(screen.getByLabelText('Pokaż zarchiwizowane'))
+
+      await expect.poll(() => searches.at(-1)).toBe('?status=rejected&include_archived=true')
+      expect(await screen.findByText('Stara oferta')).toBeInTheDocument()
+    })
+  })
 })

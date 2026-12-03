@@ -2,8 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { OfferDetail } from '@/api/hooks'
+import { Toaster } from '@/components/ui/sonner'
 import { server } from '@/test/msw'
 import { offer } from '@/test/offers'
 import { renderWithQuery } from '@/test/render'
@@ -97,5 +98,145 @@ describe('OfferDrawer', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await expect.poll(() => sent).toEqual([{ notes: 'Oddzwonić' }])
+  })
+
+  describe('archive and delete', () => {
+    function renderDrawer(onClose = () => {}) {
+      renderWithQuery(
+        <>
+          <OfferDrawer offerId={1} onClose={onClose} />
+          <Toaster />
+        </>,
+      )
+    }
+
+    function mockArchivable(initial: OfferDetail) {
+      let current = initial
+      server.use(
+        http.get('/api/offers/1', () => HttpResponse.json(current)),
+        http.get('/api/documents', () => HttpResponse.json([])),
+        http.post('/api/offers/1/archive', () => {
+          current = { ...current, archived_at: '2026-12-03T10:00:00Z' }
+          return HttpResponse.json(current)
+        }),
+        http.post('/api/offers/1/unarchive', () => {
+          current = { ...current, archived_at: null }
+          return HttpResponse.json(current)
+        }),
+      )
+    }
+
+    it('archives a finished offer', async () => {
+      mockArchivable(detail({ status: 'rejected' }))
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+
+      expect(await screen.findByText('Zarchiwizowana')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Przywróć' })).toBeInTheDocument()
+    })
+
+    it('hides archive for an active offer', async () => {
+      mockOffer(detail({ status: 'hr_interview' }))
+      renderDrawer()
+      await screen.findByRole('button', { name: 'Usuń' })
+
+      expect(screen.queryByRole('button', { name: 'Archiwizuj' })).not.toBeInTheDocument()
+    })
+
+    it('restores an archived offer', async () => {
+      mockArchivable(detail({ status: 'rejected', archived_at: '2026-12-01T10:00:00Z' }))
+      renderDrawer()
+      expect(await screen.findByText('Zarchiwizowana')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Przywróć' }))
+
+      await waitFor(() => expect(screen.queryByText('Zarchiwizowana')).not.toBeInTheDocument())
+      expect(screen.getByRole('button', { name: 'Archiwizuj' })).toBeInTheDocument()
+    })
+
+    it('shows a toast when archive fails', async () => {
+      mockOffer(detail({ status: 'withdrawn' }))
+      server.use(
+        http.post('/api/offers/1/archive', () =>
+          HttpResponse.json({ detail: 'boom' }, { status: 500 }),
+        ),
+      )
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+
+      expect(await screen.findByText('Nie udało się zarchiwizować oferty')).toBeInTheDocument()
+    })
+
+    it('deletes after confirmation', async () => {
+      mockOffer(detail())
+      let deleted = false
+      server.use(
+        http.delete('/api/offers/1', () => {
+          deleted = true
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      const onClose = vi.fn()
+      renderDrawer(onClose)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Usuń' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Usunąć ofertę?' })
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Usuń' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(deleted).toBe(true)
+    })
+
+    it('cancel keeps the offer', async () => {
+      mockOffer(detail())
+      let deleted = false
+      server.use(
+        http.delete('/api/offers/1', () => {
+          deleted = true
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      const onClose = vi.fn()
+      renderDrawer(onClose)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Usuń' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Usunąć ofertę?' })
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Anuluj' }))
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Usunąć ofertę?' })).not.toBeInTheDocument(),
+      )
+      expect(onClose).not.toHaveBeenCalled()
+      expect(deleted).toBe(false)
+      expect(screen.getByRole('button', { name: 'Usuń' })).toHaveFocus()
+    })
+
+    it('keeps focus on the archive button after archiving', async () => {
+      mockArchivable(detail({ status: 'rejected' }))
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+
+      const restore = await screen.findByRole('button', { name: 'Przywróć' })
+      expect(restore).toHaveFocus()
+    })
+
+    it('shows a toast when delete fails', async () => {
+      mockOffer(detail())
+      server.use(
+        http.delete('/api/offers/1', () => HttpResponse.json({ detail: 'boom' }, { status: 500 })),
+      )
+      const onClose = vi.fn()
+      renderDrawer(onClose)
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Usuń' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Usunąć ofertę?' })
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Usuń' }))
+
+      expect(await screen.findByText('Nie udało się usunąć oferty')).toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+    })
   })
 })

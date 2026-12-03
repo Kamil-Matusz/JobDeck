@@ -13,6 +13,7 @@ export function offer(overrides: Partial<OfferRead>): OfferRead {
     status: 'saved',
     applied_at: null,
     notes: '',
+    archived_at: null,
     cv_document_id: null,
     created_at: '2026-11-01T10:00:00Z',
     updated_at: '2026-11-01T10:00:00Z',
