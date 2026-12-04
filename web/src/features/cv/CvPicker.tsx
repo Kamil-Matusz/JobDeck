@@ -1,6 +1,6 @@
 import { type ChangeEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiError } from '@/api/client'
+import { ApiError, isReauthError } from '@/api/client'
 import { useDocuments, useSetOfferCv, useUploadDocument } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -77,19 +77,22 @@ export function CvPicker({ offerId, currentId }: { offerId: number; currentId: n
   )
 }
 
+export function ReauthNotice() {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="grid justify-items-start gap-2 text-sm text-ink">
+      <p>{t('cv.reauth')}</p>
+      <Button asChild size="sm">
+        <a href="/api/auth/login">{t('cv.reconnect')}</a>
+      </Button>
+    </div>
+  )
+}
+
 function CvError({ error }: { error: Error | null }) {
   const { t } = useTranslation()
   if (!error) return null
-  if (error instanceof ApiError && error.detail === 'google_reauth_required') {
-    return (
-      <div role="alert" className="grid justify-items-start gap-2 text-sm text-ink">
-        <p>{t('cv.reauth')}</p>
-        <Button asChild size="sm">
-          <a href="/api/auth/login">{t('cv.reconnect')}</a>
-        </Button>
-      </div>
-    )
-  }
+  if (isReauthError(error)) return <ReauthNotice />
   const message =
     error instanceof ApiError && error.status === 415 ? t('cv.pdfOnly') : t('cv.saveFailed')
   return (

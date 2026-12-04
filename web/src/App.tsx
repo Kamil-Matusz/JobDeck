@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { LoginGate } from '@/features/auth/LoginGate'
 import { CompaniesView } from '@/features/companies/CompaniesView'
+import { CvView } from '@/features/cv/CvView'
 import { Board } from '@/features/board/Board'
 import { OfferDrawer } from '@/features/offers/OfferDrawer'
 import { OfferForm } from '@/features/offers/OfferForm'
@@ -57,7 +58,7 @@ function useOfferParam() {
   return [offerId, openOffer] as const
 }
 
-type View = 'board' | 'table' | 'companies'
+type View = 'board' | 'table' | 'companies' | 'cv'
 
 function AppShell() {
   const { t } = useTranslation()
@@ -116,10 +117,19 @@ function AppShell() {
           >
             {t('shell.companies')}
           </Button>
+          <Button
+            variant={view === 'cv' ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={view === 'cv'}
+            onClick={() => setView('cv')}
+          >
+            {t('shell.cv')}
+          </Button>
         </div>
         <div className="mt-6">
           {view === 'board' && <Board onOpenOffer={openOffer} />}
           {view === 'companies' && <CompaniesView />}
+          {view === 'cv' && <CvView />}
           {view === 'table' && (
             <div className="rounded-2xl border border-hairline bg-card p-6 sm:p-8">
               <OffersTable onOpenOffer={openOffer} />

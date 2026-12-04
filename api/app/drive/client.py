@@ -28,6 +28,8 @@ class DriveClient(Protocol):
 
     def upload_pdf(self, folder_id: str, name: str, data: bytes) -> DriveFile: ...
 
+    def trash_file(self, file_id: str) -> None: ...
+
 
 def sanitize_filename(name: str) -> str:
     name = name.replace("/", "-").replace("\\", "-").strip()
@@ -94,6 +96,14 @@ class GoogleDriveClient(DriveClient):
             )
         )
         return DriveFile(id=result["id"], name=result["name"], web_view_link=result["webViewLink"])
+
+    def trash_file(self, file_id: str) -> None:
+        request = self._service.files().update(fileId=file_id, body={"trashed": True})
+        try:
+            _execute(request)
+        except HttpError as e:
+            if e.resp.status != 404:
+                raise
 
     def _find_folder(self, name: str, parent_id: str) -> str | None:
         query = (

@@ -129,3 +129,30 @@ def test_get_drive_client_with_undecryptable_token_raises(session: Session):
 
     with pytest.raises(DriveAuthError):
         get_drive_client(session)
+
+
+def test_trash_file_moves_file_to_trash():
+    service = MagicMock()
+    files = service.files.return_value
+
+    GoogleDriveClient(service).trash_file("F")
+
+    files.update.assert_called_once_with(fileId="F", body={"trashed": True})
+    files.update.return_value.execute.assert_called_once()
+
+
+def test_trash_file_ignores_already_deleted_file():
+    service = MagicMock()
+    error = HttpError(httplib2.Response({"status": 404}), b"")
+    service.files.return_value.update.return_value.execute.side_effect = error
+
+    GoogleDriveClient(service).trash_file("F")
+
+
+def test_trash_file_auth_error():
+    service = MagicMock()
+    error = HttpError(httplib2.Response({"status": 401}), b"")
+    service.files.return_value.update.return_value.execute.side_effect = error
+
+    with pytest.raises(DriveAuthError):
+        GoogleDriveClient(service).trash_file("F")

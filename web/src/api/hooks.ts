@@ -74,6 +74,7 @@ export function useDeleteOffer(id: number) {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ['offers'] }),
         queryClient.invalidateQueries({ queryKey: ['companies'] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
       ])
     },
   })
@@ -94,6 +95,14 @@ export function useUploadDocument() {
       body.append('file', file)
       return apiFetch<DocumentRead>('/api/documents', { method: 'POST', body })
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents'] }),
+  })
+}
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => apiFetch<void>(`/api/documents/${id}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents'] }),
   })
 }
