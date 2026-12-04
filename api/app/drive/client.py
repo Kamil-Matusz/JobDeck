@@ -10,6 +10,7 @@ from pydantic import BaseModel
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
+SCOPE_ERROR_REASONS = {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}
 
 
 class DriveFile(BaseModel):
@@ -35,13 +36,23 @@ def sanitize_filename(name: str) -> str:
     return name
 
 
+def _is_auth_error(e: HttpError) -> bool:
+    if e.resp.status == 401:
+        return True
+    if e.resp.status != 403 or not isinstance(e.error_details, list):
+        return False
+    return any(
+        isinstance(d, dict) and d.get("reason") in SCOPE_ERROR_REASONS for d in e.error_details
+    )
+
+
 def _execute(request: Any) -> dict:
     try:
         return request.execute()
     except RefreshError as e:
         raise DriveAuthError from e
     except HttpError as e:
-        if e.resp.status == 401:
+        if _is_auth_error(e):
             raise DriveAuthError from e
         raise
 

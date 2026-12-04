@@ -70,11 +70,28 @@ def test_upload_pdf_returns_drive_file():
     assert kwargs["media_body"].mimetype() == "application/pdf"
 
 
+SCOPE_ERROR_DETAILS = (
+    b'{"error": {"code": 403, "message": "Request had insufficient authentication scopes.",'
+    b' "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo",'
+    b' "reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}'
+)
+SCOPE_ERROR_ERRORS = (
+    b'{"error": {"code": 403, "message": "Insufficient Permission",'
+    b' "errors": [{"reason": "insufficientPermissions"}]}}'
+)
+RATE_LIMIT_ERROR = (
+    b'{"error": {"code": 403, "message": "Rate limit",'
+    b' "errors": [{"reason": "userRateLimitExceeded"}]}}'
+)
+
+
 @pytest.mark.parametrize(
     "error",
     [
         RefreshError("invalid_grant"),
         HttpError(httplib2.Response({"status": 401}), b""),
+        HttpError(httplib2.Response({"status": 403}), SCOPE_ERROR_DETAILS),
+        HttpError(httplib2.Response({"status": 403}), SCOPE_ERROR_ERRORS),
     ],
 )
 def test_refresh_error_becomes_drive_auth_error(error):
@@ -85,9 +102,15 @@ def test_refresh_error_becomes_drive_auth_error(error):
         GoogleDriveClient(service).ensure_folder_path("JobDeck/CV")
 
 
-def test_other_http_error_is_not_auth_error():
+@pytest.mark.parametrize(
+    "error",
+    [
+        HttpError(httplib2.Response({"status": 500}), b""),
+        HttpError(httplib2.Response({"status": 403}), RATE_LIMIT_ERROR),
+    ],
+)
+def test_other_http_error_is_not_auth_error(error):
     service = MagicMock()
-    error = HttpError(httplib2.Response({"status": 500}), b"")
     service.files.return_value.list.return_value.execute.side_effect = error
 
     with pytest.raises(HttpError):
