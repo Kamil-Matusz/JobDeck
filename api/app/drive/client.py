@@ -10,6 +10,7 @@ from pydantic import BaseModel
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
+SCOPE_ERROR_REASONS = {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}
 
 
 class DriveFile(BaseModel):
@@ -27,6 +28,8 @@ class DriveClient(Protocol):
 
     def upload_pdf(self, folder_id: str, name: str, data: bytes) -> DriveFile: ...
 
+    def trash_file(self, file_id: str) -> None: ...
+
 
 def sanitize_filename(name: str) -> str:
     name = name.replace("/", "-").replace("\\", "-").strip()
@@ -35,13 +38,23 @@ def sanitize_filename(name: str) -> str:
     return name
 
 
+def _is_auth_error(e: HttpError) -> bool:
+    if e.resp.status == 401:
+        return True
+    if e.resp.status != 403 or not isinstance(e.error_details, list):
+        return False
+    return any(
+        isinstance(d, dict) and d.get("reason") in SCOPE_ERROR_REASONS for d in e.error_details
+    )
+
+
 def _execute(request: Any) -> dict:
     try:
         return request.execute()
     except RefreshError as e:
         raise DriveAuthError from e
     except HttpError as e:
-        if e.resp.status == 401:
+        if _is_auth_error(e):
             raise DriveAuthError from e
         raise
 
@@ -83,6 +96,14 @@ class GoogleDriveClient(DriveClient):
             )
         )
         return DriveFile(id=result["id"], name=result["name"], web_view_link=result["webViewLink"])
+
+    def trash_file(self, file_id: str) -> None:
+        request = self._service.files().update(fileId=file_id, body={"trashed": True})
+        try:
+            _execute(request)
+        except HttpError as e:
+            if e.resp.status != 404:
+                raise
 
     def _find_folder(self, name: str, parent_id: str) -> str | None:
         query = (

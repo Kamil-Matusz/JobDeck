@@ -70,11 +70,28 @@ def test_upload_pdf_returns_drive_file():
     assert kwargs["media_body"].mimetype() == "application/pdf"
 
 
+SCOPE_ERROR_DETAILS = (
+    b'{"error": {"code": 403, "message": "Request had insufficient authentication scopes.",'
+    b' "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo",'
+    b' "reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}'
+)
+SCOPE_ERROR_ERRORS = (
+    b'{"error": {"code": 403, "message": "Insufficient Permission",'
+    b' "errors": [{"reason": "insufficientPermissions"}]}}'
+)
+RATE_LIMIT_ERROR = (
+    b'{"error": {"code": 403, "message": "Rate limit",'
+    b' "errors": [{"reason": "userRateLimitExceeded"}]}}'
+)
+
+
 @pytest.mark.parametrize(
     "error",
     [
         RefreshError("invalid_grant"),
         HttpError(httplib2.Response({"status": 401}), b""),
+        HttpError(httplib2.Response({"status": 403}), SCOPE_ERROR_DETAILS),
+        HttpError(httplib2.Response({"status": 403}), SCOPE_ERROR_ERRORS),
     ],
 )
 def test_refresh_error_becomes_drive_auth_error(error):
@@ -85,9 +102,15 @@ def test_refresh_error_becomes_drive_auth_error(error):
         GoogleDriveClient(service).ensure_folder_path("JobDeck/CV")
 
 
-def test_other_http_error_is_not_auth_error():
+@pytest.mark.parametrize(
+    "error",
+    [
+        HttpError(httplib2.Response({"status": 500}), b""),
+        HttpError(httplib2.Response({"status": 403}), RATE_LIMIT_ERROR),
+    ],
+)
+def test_other_http_error_is_not_auth_error(error):
     service = MagicMock()
-    error = HttpError(httplib2.Response({"status": 500}), b"")
     service.files.return_value.list.return_value.execute.side_effect = error
 
     with pytest.raises(HttpError):
@@ -106,3 +129,30 @@ def test_get_drive_client_with_undecryptable_token_raises(session: Session):
 
     with pytest.raises(DriveAuthError):
         get_drive_client(session)
+
+
+def test_trash_file_moves_file_to_trash():
+    service = MagicMock()
+    files = service.files.return_value
+
+    GoogleDriveClient(service).trash_file("F")
+
+    files.update.assert_called_once_with(fileId="F", body={"trashed": True})
+    files.update.return_value.execute.assert_called_once()
+
+
+def test_trash_file_ignores_already_deleted_file():
+    service = MagicMock()
+    error = HttpError(httplib2.Response({"status": 404}), b"")
+    service.files.return_value.update.return_value.execute.side_effect = error
+
+    GoogleDriveClient(service).trash_file("F")
+
+
+def test_trash_file_auth_error():
+    service = MagicMock()
+    error = HttpError(httplib2.Response({"status": 401}), b"")
+    service.files.return_value.update.return_value.execute.side_effect = error
+
+    with pytest.raises(DriveAuthError):
+        GoogleDriveClient(service).trash_file("F")

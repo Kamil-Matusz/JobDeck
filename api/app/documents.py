@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, col, func, select
 
@@ -65,3 +65,16 @@ def upload_document(
     session.commit()
     session.refresh(document)
     return document_read(session, document)
+
+
+@router.delete("/{document_id}", status_code=204)
+def delete_document(document_id: int, session: SessionDep, drive: DriveDep) -> Response:
+    document = session.get(Document, document_id)
+    if document is None:
+        raise HTTPException(404, "document_not_found")
+    if document_read(session, document).offers_count:
+        raise HTTPException(409, "document_in_use")
+    drive.trash_file(document.drive_file_id)
+    session.delete(document)
+    session.commit()
+    return Response(status_code=204)

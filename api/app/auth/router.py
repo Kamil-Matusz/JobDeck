@@ -9,10 +9,11 @@ from sqlmodel import Session
 from app.auth.crypto import encrypt
 from app.auth.deps import is_allowed, require_user
 from app.db import SessionDep
+from app.drive.client import DRIVE_SCOPE
 from app.models import GoogleCredential
 from app.settings import get_settings
 
-SCOPES = "openid email profile https://www.googleapis.com/auth/drive.file"
+SCOPES = f"openid email profile {DRIVE_SCOPE}"
 
 oauth = OAuth()
 oauth.register(
@@ -59,7 +60,7 @@ async def callback(request: Request, session: SessionDep) -> RedirectResponse:
         raise HTTPException(403, "email_not_allowed")
 
     request.session["email"] = email
-    if token.get("refresh_token"):
+    if token.get("refresh_token") and DRIVE_SCOPE in token.get("scope", "").split():
         _store_refresh_token(session, email, token["refresh_token"])
     return RedirectResponse("/", status_code=302)
 

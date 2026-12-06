@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session, col, or_, select
 
 from app.db import SessionDep
-from app.documents import document_read
+from app.documents import DriveDep, document_read
 from app.models import (
     FINISHED_STATUSES,
     Company,
@@ -168,14 +168,38 @@ def change_status(offer_id: int, data: StatusUpdate, session: SessionDep) -> Off
     return _save(session, offer)
 
 
-@router.post("/{offer_id}/archive")
-def archive_offer(offer_id: int, session: SessionDep) -> OfferRead:
+def _get_finished_or_409(session: Session, offer_id: int) -> Offer:
     offer = _get_or_404(session, offer_id)
     if offer.status not in FINISHED_STATUSES:
         raise HTTPException(409, "offer_not_finished")
+    return offer
+
+
+def _archive(session: Session, offer: Offer) -> OfferRead:
     if offer.archived_at is None:
         offer.archived_at = utcnow()
     return _save(session, offer)
+
+
+@router.post("/{offer_id}/archive")
+def archive_offer(offer_id: int, session: SessionDep) -> OfferRead:
+    return _archive(session, _get_finished_or_409(session, offer_id))
+
+
+@router.post("/{offer_id}/archive-and-trash-cv")
+def archive_offer_and_trash_cv(offer_id: int, session: SessionDep, drive: DriveDep) -> OfferRead:
+    offer = _get_finished_or_409(session, offer_id)
+    document = session.get(Document, offer.cv_document_id) if offer.cv_document_id else None
+    if document is None:
+        return _archive(session, offer)
+    if document_read(session, document).offers_count > 1:
+        raise HTTPException(409, "document_in_use")
+    drive.trash_file(document.drive_file_id)
+    offer.cv_document_id = None
+    session.add(offer)
+    session.flush()
+    session.delete(document)
+    return _archive(session, offer)
 
 
 @router.post("/{offer_id}/unarchive")

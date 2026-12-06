@@ -10,9 +10,13 @@ from app.auth.router import oauth
 from app.models import GoogleCredential
 from tests.conftest import ALLOWED_EMAIL
 
+FULL_SCOPE = "openid email https://www.googleapis.com/auth/drive.file"
 
-def google_callback(client, monkeypatch, email, refresh_token="rt-123", verified=True):
-    token = {"userinfo": {"email": email, "email_verified": verified}}
+
+def google_callback(
+    client, monkeypatch, email, refresh_token="rt-123", verified=True, scope=FULL_SCOPE
+):
+    token = {"userinfo": {"email": email, "email_verified": verified}, "scope": scope}
     if refresh_token:
         token["refresh_token"] = refresh_token
     monkeypatch.setattr(oauth.google, "authorize_access_token", AsyncMock(return_value=token))
@@ -85,6 +89,13 @@ def test_login_without_refresh_token_keeps_stored_one(client, session, monkeypat
     session.expire_all()
     [cred] = credentials(session)
     assert decrypt(cred.refresh_token) == "rt-1"
+
+
+def test_login_without_drive_scope_does_not_store_token(client, session, monkeypatch):
+    r = google_callback(client, monkeypatch, ALLOWED_EMAIL, scope="openid email")
+    assert r.status_code == 302
+    assert client.get("/api/auth/me").json() == {"email": ALLOWED_EMAIL}
+    assert credentials(session) == []
 
 
 def test_oauth_error_400(client, monkeypatch):

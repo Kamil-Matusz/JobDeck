@@ -45,7 +45,7 @@ export function useUpdateOffer(id: number) {
   })
 }
 
-function useOfferAction(id: number, action: 'archive' | 'unarchive') {
+function useOfferAction(id: number, action: 'archive' | 'archive-and-trash-cv' | 'unarchive') {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => apiFetch<OfferRead>(`/api/offers/${id}/${action}`, { method: 'POST' }),
@@ -53,12 +53,17 @@ function useOfferAction(id: number, action: 'archive' | 'unarchive') {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['offer', id] }),
         queryClient.invalidateQueries({ queryKey: ['offers'] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
       ]),
   })
 }
 
 export function useArchiveOffer(id: number) {
   return useOfferAction(id, 'archive')
+}
+
+export function useArchiveOfferAndTrashCv(id: number) {
+  return useOfferAction(id, 'archive-and-trash-cv')
 }
 
 export function useUnarchiveOffer(id: number) {
@@ -74,6 +79,7 @@ export function useDeleteOffer(id: number) {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ['offers'] }),
         queryClient.invalidateQueries({ queryKey: ['companies'] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
       ])
     },
   })
@@ -89,11 +95,20 @@ export function useDocuments() {
 export function useUploadDocument() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: ({ file, name }: { file: File; name: string }) => {
       const body = new FormData()
       body.append('file', file)
+      body.append('name', name)
       return apiFetch<DocumentRead>('/api/documents', { method: 'POST', body })
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents'] }),
+  })
+}
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => apiFetch<void>(`/api/documents/${id}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents'] }),
   })
 }

@@ -2,9 +2,11 @@ import { ExternalLink } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { isReauthError } from '@/api/client'
 import {
   type OfferDetail,
   useArchiveOffer,
+  useArchiveOfferAndTrashCv,
   useDeleteOffer,
   useOffer,
   useUnarchiveOffer,
@@ -23,7 +25,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { CvPicker } from '@/features/cv/CvPicker'
+import { CvPicker, ReauthNotice } from '@/features/cv/CvPicker'
 import { FINISHED_STATUSES } from '@/lib/status'
 
 type Props = { offerId: number | null; onClose: () => void }
@@ -116,7 +118,10 @@ function OfferActions({ offer, onDeleted }: { offer: OfferDetail; onDeleted: () 
           {t('offer.unarchive')}
         </Button>
       ) : (
-        FINISHED_STATUSES.includes(offer.status) && (
+        FINISHED_STATUSES.includes(offer.status) &&
+        (offer.cv?.offers_count === 1 ? (
+          <ArchiveWithCvDialog offerId={offer.id} cvName={offer.cv.name} disabled={busy} />
+        ) : (
           <Button
             variant="outline"
             disabled={busy}
@@ -126,7 +131,7 @@ function OfferActions({ offer, onDeleted }: { offer: OfferDetail; onDeleted: () 
           >
             {t('offer.archive')}
           </Button>
-        )
+        ))
       )}
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogTrigger asChild>
@@ -162,6 +167,62 @@ function OfferActions({ offer, onDeleted }: { offer: OfferDetail; onDeleted: () 
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+type ArchiveMutation = ReturnType<typeof useArchiveOffer>
+
+function ArchiveWithCvDialog({
+  offerId,
+  cvName,
+  disabled,
+}: {
+  offerId: number
+  cvName: string
+  disabled: boolean
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const archive = useArchiveOffer(offerId)
+  const archiveAndTrash = useArchiveOfferAndTrashCv(offerId)
+  const busy = archive.isPending || archiveAndTrash.isPending
+
+  function run(mutation: ArchiveMutation) {
+    archiveAndTrash.reset()
+    mutation.mutate(undefined, {
+      onSuccess: () => setOpen(false),
+      onError: (error) => {
+        if (!isReauthError(error)) toast.error(t('offer.archiveFailed'))
+      },
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" disabled={disabled}>
+          {t('offer.archive')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{t('offer.archiveTitle')}</DialogTitle>
+          <DialogDescription>{t('offer.archiveDescription', { name: cvName })}</DialogDescription>
+        </DialogHeader>
+        {archiveAndTrash.error && isReauthError(archiveAndTrash.error) && <ReauthNotice />}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">{t('offer.archiveCancel')}</Button>
+          </DialogClose>
+          <Button variant="outline" disabled={busy} onClick={() => run(archive)}>
+            {t('offer.archive')}
+          </Button>
+          <Button variant="destructive" disabled={busy} onClick={() => run(archiveAndTrash)}>
+            {t('offer.archiveAndTrashCv')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
