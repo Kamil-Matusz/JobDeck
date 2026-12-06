@@ -1,5 +1,5 @@
 from app.drive.client import DriveAuthError
-from tests.test_offers import make_company, make_offer
+from tests.test_offers import make_company, make_offer, set_status
 
 PDF = b"%PDF-1.4 test"
 
@@ -148,3 +148,87 @@ def test_delete_document_drive_auth_error_keeps_document(auth_client, fake_drive
     assert r.status_code == 401
     assert r.json()["detail"] == "google_reauth_required"
     assert len(auth_client.get("/api/documents").json()) == 1
+
+
+def finished_offer_with_cv(auth_client):
+    offer = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, offer["id"], "rejected")
+    d = make_document(auth_client)
+    set_cv(auth_client, offer["id"], d["id"])
+    return offer, d
+
+
+def archive_deleting_cv(auth_client, offer_id):
+    return auth_client.post(f"/api/offers/{offer_id}/archive-and-trash-cv")
+
+
+def test_archive_with_delete_cv_trashes_unshared_cv(auth_client, fake_drive):
+    offer, _ = finished_offer_with_cv(auth_client)
+
+    r = archive_deleting_cv(auth_client, offer["id"])
+
+    assert r.status_code == 200
+    assert r.json()["archived_at"] is not None
+    assert r.json()["cv_document_id"] is None
+    assert fake_drive.trashed == ["file-1"]
+    assert auth_client.get("/api/documents").json() == []
+
+
+def test_archive_keeps_cv_by_default(auth_client, fake_drive):
+    offer, d = finished_offer_with_cv(auth_client)
+
+    r = auth_client.post(f"/api/offers/{offer['id']}/archive")
+
+    assert r.json()["cv_document_id"] == d["id"]
+    assert fake_drive.trashed == []
+
+
+def test_archive_with_delete_cv_without_cv_just_archives(auth_client, fake_drive):
+    offer = make_offer(auth_client, make_company(auth_client))
+    set_status(auth_client, offer["id"], "withdrawn")
+
+    r = archive_deleting_cv(auth_client, offer["id"])
+
+    assert r.status_code == 200
+    assert r.json()["archived_at"] is not None
+    assert fake_drive.trashed == []
+
+
+def test_archive_with_delete_cv_shared_cv_409_changes_nothing(auth_client, fake_drive):
+    offer, d = finished_offer_with_cv(auth_client)
+    other = make_offer(auth_client, make_company(auth_client, "Other"), url="https://o.pl/1")
+    set_cv(auth_client, other["id"], d["id"])
+
+    r = archive_deleting_cv(auth_client, offer["id"])
+
+    assert r.status_code == 409
+    assert r.json()["detail"] == "document_in_use"
+    assert fake_drive.trashed == []
+    detail = auth_client.get(f"/api/offers/{offer['id']}").json()
+    assert detail["archived_at"] is None
+    assert detail["cv_document_id"] == d["id"]
+
+
+def test_archive_with_delete_cv_drive_auth_error_changes_nothing(auth_client, fake_drive):
+    offer, d = finished_offer_with_cv(auth_client)
+    fake_drive.error = DriveAuthError()
+
+    r = archive_deleting_cv(auth_client, offer["id"])
+
+    assert r.status_code == 401
+    assert r.json()["detail"] == "google_reauth_required"
+    detail = auth_client.get(f"/api/offers/{offer['id']}").json()
+    assert detail["archived_at"] is None
+    assert detail["cv_document_id"] == d["id"]
+
+
+def test_archive_active_offer_with_delete_cv_409_without_calling_drive(auth_client, fake_drive):
+    offer = make_offer(auth_client, make_company(auth_client))
+    d = make_document(auth_client)
+    set_cv(auth_client, offer["id"], d["id"])
+
+    r = archive_deleting_cv(auth_client, offer["id"])
+
+    assert r.status_code == 409
+    assert r.json()["detail"] == "offer_not_finished"
+    assert fake_drive.trashed == []

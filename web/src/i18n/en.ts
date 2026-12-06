@@ -109,6 +109,11 @@ export const en: typeof pl = {
     archive: 'Archive',
     unarchive: 'Restore',
     archiveFailed: 'Could not archive the offer',
+    archiveTitle: 'Archive this offer?',
+    archiveDescription:
+      'The CV “{{name}}” is attached only to this offer. You can also move it to the Google Drive trash; the offer will then have no CV attached.',
+    archiveAndTrashCv: 'Archive and delete CV',
+    archiveCancel: 'Cancel',
     unarchiveFailed: 'Could not restore the offer',
     delete: 'Delete',
     deleteTitle: 'Delete this offer?',

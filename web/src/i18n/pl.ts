@@ -109,6 +109,11 @@ export const pl = {
     archive: 'Archiwizuj',
     unarchive: 'Przywróć',
     archiveFailed: 'Nie udało się zarchiwizować oferty',
+    archiveTitle: 'Zarchiwizować ofertę?',
+    archiveDescription:
+      'CV „{{name}}” jest przypięte tylko do tej oferty. Możesz też przenieść je do kosza na Dysku Google, a oferta straci wtedy przypięte CV.',
+    archiveAndTrashCv: 'Archiwizuj i usuń CV',
+    archiveCancel: 'Anuluj',
     unarchiveFailed: 'Nie udało się przywrócić oferty',
     delete: 'Usuń',
     deleteTitle: 'Usunąć ofertę?',

@@ -96,7 +96,7 @@ describe('OfferDrawer', () => {
     await userEvent.clear(notes)
     await userEvent.type(notes, 'Oddzwonić{Escape}')
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Zarchiwizować ofertę?' })).not.toBeInTheDocument())
     await expect.poll(() => sent).toEqual([{ notes: 'Oddzwonić' }])
   })
 
@@ -112,11 +112,18 @@ describe('OfferDrawer', () => {
 
     function mockArchivable(initial: OfferDetail) {
       let current = initial
+      const calls: string[] = []
       server.use(
         http.get('/api/offers/1', () => HttpResponse.json(current)),
         http.get('/api/documents', () => HttpResponse.json([])),
         http.post('/api/offers/1/archive', () => {
+          calls.push('archive')
           current = { ...current, archived_at: '2026-12-03T10:00:00Z' }
+          return HttpResponse.json(current)
+        }),
+        http.post('/api/offers/1/archive-and-trash-cv', () => {
+          calls.push('archive-and-trash-cv')
+          current = { ...current, archived_at: '2026-12-03T10:00:00Z', cv_document_id: null, cv: null }
           return HttpResponse.json(current)
         }),
         http.post('/api/offers/1/unarchive', () => {
@@ -124,6 +131,7 @@ describe('OfferDrawer', () => {
           return HttpResponse.json(current)
         }),
       )
+      return calls
     }
 
     it('archives a finished offer', async () => {
@@ -134,6 +142,74 @@ describe('OfferDrawer', () => {
 
       expect(await screen.findByText('Zarchiwizowana')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Przywróć' })).toBeInTheDocument()
+    })
+
+    function withCv(offersCount: number) {
+      return detail({
+        status: 'rejected',
+        cv_document_id: 5,
+        cv: {
+          id: 5,
+          name: 'CV Firma X.pdf',
+          web_view_link: 'https://drive.google.com/file/d/5/view',
+          created_at: '2026-11-01T10:00:00Z',
+          offers_count: offersCount,
+        },
+      })
+    }
+
+    it('offers to trash a CV used only by this offer', async () => {
+      const calls = mockArchivable(withCv(1))
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Zarchiwizować ofertę?' })
+      expect(dialog).toHaveTextContent('CV Firma X.pdf')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Archiwizuj i usuń CV' }))
+
+      expect(await screen.findByText('Zarchiwizowana')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Zarchiwizować ofertę?' })).not.toBeInTheDocument()
+      expect(calls).toEqual(['archive-and-trash-cv'])
+    })
+
+    it('archives without trashing the CV when asked', async () => {
+      const calls = mockArchivable(withCv(1))
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Zarchiwizować ofertę?' })
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Archiwizuj' }))
+
+      expect(await screen.findByText('Zarchiwizowana')).toBeInTheDocument()
+      expect(calls).toEqual(['archive'])
+    })
+
+    it('archives right away when the CV is used by other offers', async () => {
+      mockArchivable(withCv(2))
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+
+      expect(await screen.findByText('Zarchiwizowana')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Zarchiwizować ofertę?' })).not.toBeInTheDocument()
+    })
+
+    it('asks to reconnect Google when trashing the CV needs reauth', async () => {
+      mockArchivable(withCv(1))
+      server.use(
+        http.post('/api/offers/1/archive-and-trash-cv', () =>
+          HttpResponse.json({ detail: 'google_reauth_required' }, { status: 401 }),
+        ),
+      )
+      renderDrawer()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Archiwizuj' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Zarchiwizować ofertę?' })
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Archiwizuj i usuń CV' }))
+
+      expect(
+        await within(dialog).findByRole('link', { name: 'Połącz ponownie z Google' }),
+      ).toHaveAttribute('href', '/api/auth/login')
     })
 
     it('hides archive for an active offer', async () => {
