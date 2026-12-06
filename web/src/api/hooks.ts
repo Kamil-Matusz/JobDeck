@@ -90,9 +90,10 @@ export function useDocuments() {
 export function useUploadDocument() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: ({ file, name }: { file: File; name: string }) => {
       const body = new FormData()
       body.append('file', file)
+      body.append('name', name)
       return apiFetch<DocumentRead>('/api/documents', { method: 'POST', body })
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents'] }),
