@@ -1,4 +1,4 @@
-import type { OfferStatus } from '@/api/hooks'
+import type { OfferRead, OfferStatus } from '@/api/hooks'
 
 export const pl = {
   common: {
@@ -15,6 +15,11 @@ export const pl = {
     rejected: 'Odrzucone',
     withdrawn: 'Wycofane',
   } satisfies Record<OfferStatus, string>,
+  workMode: {
+    remote: 'Zdalnie',
+    hybrid: 'Hybrydowo',
+    onsite: 'Stacjonarnie',
+  } satisfies Record<NonNullable<OfferRead['work_mode']>, string>,
   auth: {
     eyebrow: 'Prywatny tracker rekrutacji',
     headline: 'Każda rekrutacja',
@@ -44,7 +49,9 @@ export const pl = {
   board: {
     loadFailed: 'Nie udało się wczytać ofert',
     refreshFailed: 'Nie udało się odświeżyć ofert',
-    finished: 'Zakończone ({{count}})',
+    finished: 'Zakończone',
+    finishedHint: 'Odrzucone i wycofane',
+    dropHere: 'Przeciągnij tu ofertę',
     archiveAll: 'Archiwizuj wszystkie',
     archivedCount: 'Zarchiwizowane oferty: {{count}}',
     archiveAllFailed: 'Nie udało się zarchiwizować ofert',

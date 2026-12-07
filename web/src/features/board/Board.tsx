@@ -15,7 +15,8 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import type { TFunction } from 'i18next'
-import { useState } from 'react'
+import { Archive, Banknote, ChevronRight, MapPin } from 'lucide-react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -26,7 +27,7 @@ import {
   useOffers,
 } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
-import { FINISHED_STATUSES } from '@/lib/status'
+import { FINISHED_STATUSES, STATUS_COLOR } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { groupByStatus } from '@/lib/board'
 
@@ -125,14 +126,22 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
             <Column key={status} status={status} offers={groups[status]} onOpen={onOpenOffer} />
           ))}
         </div>
-        <div className="relative">
+        <div className="relative min-w-0">
           <details
             open={finishedOpen || dragged !== null}
             onToggle={(e) => dragged === null && setFinishedOpen(e.currentTarget.open)}
-            className="group rounded-2xl border border-hairline"
+            className="group rounded-2xl border border-hairline bg-card/40"
           >
-            <summary className="cursor-pointer py-3 pr-44 pl-4 text-sm font-medium text-ink">
-              {t('board.finished', { count: finishedCount })}
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl py-3.5 pr-48 pl-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+              <ChevronRight
+                className="size-4 text-muted-foreground transition-transform group-open:rotate-90"
+                aria-hidden
+              />
+              <span className="font-medium text-ink">{t('board.finished')}</span>
+              <CountBadge count={finishedCount} />
+              <span className="hidden text-muted-foreground sm:inline">
+                {t('board.finishedHint')}
+              </span>
             </summary>
             <div className={cn(columnsRow, snap, 'scroll-px-4 px-4 pb-4')}>
               {FINISHED_STATUSES.map((status) => (
@@ -142,9 +151,9 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
           </details>
           {/* Outside <summary>, so clicking it does not toggle the section. */}
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="absolute top-2 right-3"
+            className="absolute top-2.5 right-3 text-stone"
             disabled={finishedCount === 0 || archiveFinished.isPending}
             onClick={() =>
               archiveFinished.mutate(undefined, {
@@ -154,6 +163,7 @@ export function Board({ onOpenOffer }: { onOpenOffer?: (id: number) => void }) {
               })
             }
           >
+            <Archive aria-hidden />
             {t('board.archiveAll')}
           </Button>
         </div>
@@ -182,19 +192,34 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={label}
+      style={{ '--stage': STATUS_COLOR[status] } as CSSProperties}
       className={cn(
-        'flex w-64 shrink-0 snap-start flex-col lg:w-auto lg:min-w-0 gap-3 rounded-2xl bg-muted/40 p-3 transition-colors',
-        isOver && 'bg-muted',
+        'flex min-h-40 w-64 shrink-0 snap-start flex-col gap-2.5 rounded-2xl bg-muted/60 p-2.5 ring-2 ring-transparent transition lg:w-auto lg:min-w-0',
+        isOver && 'bg-muted ring-(--stage)/40',
       )}
     >
-      <h2 className="flex items-baseline justify-between px-1 text-sm font-medium text-ink">
-        {label}
-        <span className="text-xs text-muted-foreground">{offers.length}</span>
+      <h2 className="flex items-center gap-2 px-1.5 pt-1 pb-0.5 text-sm font-medium text-ink">
+        <span className="size-2 shrink-0 rounded-full bg-(--stage)" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <CountBadge count={offers.length} />
       </h2>
       {offers.map((offer) => (
         <Card key={offer.id} offer={offer} onOpen={onOpen} />
       ))}
+      {offers.length === 0 && (
+        <p className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-input px-3 py-6 text-center text-xs text-muted-foreground">
+          {t('board.dropHere')}
+        </p>
+      )}
     </section>
+  )
+}
+
+function CountBadge({ count }: { count: number }) {
+  return (
+    <span className="min-w-6 rounded-full bg-card px-2 py-0.5 text-center text-xs font-medium text-stone tabular-nums">
+      {count}
+    </span>
   )
 }
 
@@ -219,15 +244,34 @@ function Card({ offer, onOpen }: { offer: OfferRead; onOpen: OnOpen }) {
 }
 
 function CardBody({ offer, className }: { offer: OfferRead; className?: string }) {
+  const { t } = useTranslation()
+
   return (
     <article
+      style={{ '--stage': STATUS_COLOR[offer.status] } as CSSProperties}
       className={cn(
-        'cursor-grab rounded-xl border border-hairline bg-card p-3 text-sm break-words active:cursor-grabbing',
+        'cursor-grab rounded-xl border border-l-4 border-hairline border-l-(--stage) bg-card p-3 text-sm break-words shadow-soft transition-shadow hover:shadow-float active:cursor-grabbing',
         className,
       )}
     >
       <p className="font-medium text-ink">{offer.title}</p>
-      <p className="mt-1 text-muted-foreground">{offer.company_name}</p>
+      <p className="mt-0.5 text-muted-foreground">{offer.company_name}</p>
+      {(offer.work_mode || offer.salary_text) && (
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {offer.work_mode && (
+            <span className="flex items-center gap-1">
+              <MapPin className="size-3" aria-hidden />
+              {t(`workMode.${offer.work_mode}`)}
+            </span>
+          )}
+          {offer.salary_text && (
+            <span className="flex items-center gap-1">
+              <Banknote className="size-3" aria-hidden />
+              {offer.salary_text}
+            </span>
+          )}
+        </div>
+      )}
     </article>
   )
 }

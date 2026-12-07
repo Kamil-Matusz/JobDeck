@@ -38,6 +38,12 @@ function column(name: string) {
   return screen.getByRole('region', { name })
 }
 
+async function finishedCount(count: number) {
+  const summary = (await screen.findByText('Zakończone')).closest('summary')!
+  await waitFor(() => expect(within(summary).getByText(String(count))).toBeInTheDocument())
+  return summary
+}
+
 function mockOffers(offers: OfferRead[], patchStatus: number) {
   server.use(
     http.get('/api/offers', () => HttpResponse.json(offers)),
@@ -86,6 +92,20 @@ describe('Board', () => {
     expect(await screen.findByText('Nie udało się zmienić statusu')).toBeInTheDocument()
     expect(within(column('Zapisane')).getByText('Frontend Developer')).toBeInTheDocument()
     expect(within(column('Wysłane')).queryByText('Frontend Developer')).not.toBeInTheDocument()
+  })
+
+  it('shows work mode and salary on the card and a drop hint in empty columns', async () => {
+    mockOffers(
+      [offer({ id: 1, status: 'saved', work_mode: 'remote', salary_text: '12-15k PLN' })],
+      200,
+    )
+    renderWithQuery(<Board />)
+
+    const saved = await screen.findByRole('region', { name: 'Zapisane' })
+    expect(saved).toHaveTextContent('Zdalnie')
+    expect(saved).toHaveTextContent('12-15k PLN')
+    expect(within(saved).queryByText('Przeciągnij tu ofertę')).not.toBeInTheDocument()
+    expect(within(column('Wysłane')).getByText('Przeciągnij tu ofertę')).toBeInTheDocument()
   })
 
   it('keeps rejected and withdrawn in a collapsible "Zakończone" section', async () => {
@@ -219,12 +239,12 @@ describe('Board', () => {
     it('archives all finished offers', async () => {
       mockArchive(200)
       renderBoard()
-      await screen.findByText('Zakończone (1)')
+      await finishedCount(1)
 
       await userEvent.click(screen.getByRole('button', { name: 'Archiwizuj wszystkie' }))
 
       expect(await screen.findByText('Zarchiwizowane oferty: 1')).toBeInTheDocument()
-      expect(await screen.findByText('Zakończone (0)')).toBeInTheDocument()
+      await finishedCount(0)
       expect(screen.getByText('Czeka')).toBeInTheDocument()
     })
 
@@ -233,7 +253,7 @@ describe('Board', () => {
         http.get('/api/offers', () => HttpResponse.json([offer({ id: 2, status: 'saved' })])),
       )
       renderWithQuery(<Board />)
-      await screen.findByText('Zakończone (0)')
+      await finishedCount(0)
 
       expect(screen.getByRole('button', { name: 'Archiwizuj wszystkie' })).toBeDisabled()
     })
@@ -241,22 +261,22 @@ describe('Board', () => {
     it('shows a toast when archive all fails', async () => {
       mockArchive(500)
       renderBoard()
-      await screen.findByText('Zakończone (1)')
+      await finishedCount(1)
 
       await userEvent.click(screen.getByRole('button', { name: 'Archiwizuj wszystkie' }))
 
       expect(await screen.findByText('Nie udało się zarchiwizować ofert')).toBeInTheDocument()
-      expect(screen.getByText('Zakończone (1)')).toBeInTheDocument()
+      await finishedCount(1)
     })
 
     it('archive all does not toggle the finished section', async () => {
       mockArchive(200)
       renderBoard()
-      const finished = (await screen.findByText('Zakończone (1)')).closest('details')!
+      const finished = (await finishedCount(1)).closest('details')!
 
       await userEvent.click(screen.getByRole('button', { name: 'Archiwizuj wszystkie' }))
 
-      await screen.findByText('Zakończone (0)')
+      await finishedCount(0)
       expect(finished).not.toHaveAttribute('open')
     })
   })
