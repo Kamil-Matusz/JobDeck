@@ -31,6 +31,11 @@ function rowNames() {
     .map((row) => within(row).getAllByRole('cell')[0].textContent)
 }
 
+async function openAddDialog() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Dodaj firmę' }))
+  return screen.findByRole('dialog', { name: 'Nowa firma' })
+}
+
 function row(name: string) {
   return screen.getByRole('row', { name: new RegExp(name) })
 }
@@ -53,6 +58,8 @@ describe('CompaniesView', () => {
     renderView()
 
     await screen.findByText('Globex')
+    expect(screen.getByRole('region', { name: 'Firmy do sprawdzenia' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nazwa firmy')).not.toBeInTheDocument()
     expect(rowNames()).toEqual(['Globex', 'Acme'])
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Firma',
@@ -115,10 +122,11 @@ describe('CompaniesView', () => {
     )
     renderView()
 
-    await userEvent.type(await screen.findByLabelText('Nazwa firmy'), 'Beta')
-    await userEvent.type(screen.getByLabelText('Strona kariery'), 'https://beta.pl/praca')
-    await userEvent.type(screen.getByLabelText('Notatki'), 'x')
-    await userEvent.click(screen.getByRole('button', { name: 'Dodaj firmę' }))
+    const dialog = await openAddDialog()
+    await userEvent.type(within(dialog).getByLabelText('Nazwa firmy'), 'Beta')
+    await userEvent.type(within(dialog).getByLabelText('Strona kariery'), 'https://beta.pl/praca')
+    await userEvent.type(within(dialog).getByLabelText('Notatki'), 'x')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Dodaj firmę' }))
 
     await waitFor(() =>
       expect(body).toEqual({
@@ -127,6 +135,7 @@ describe('CompaniesView', () => {
         notes: 'x',
       }),
     )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('sends null careers_url when the field is empty', async () => {
@@ -142,8 +151,9 @@ describe('CompaniesView', () => {
     )
     renderView()
 
-    await userEvent.type(await screen.findByLabelText('Nazwa firmy'), 'Beta')
-    await userEvent.click(screen.getByRole('button', { name: 'Dodaj firmę' }))
+    const dialog = await openAddDialog()
+    await userEvent.type(within(dialog).getByLabelText('Nazwa firmy'), 'Beta')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Dodaj firmę' }))
 
     await waitFor(() => expect(body.careers_url).toBeNull())
   })
@@ -232,9 +242,10 @@ describe('CompaniesView', () => {
     )
     renderView()
 
-    await userEvent.type(await screen.findByLabelText('Nazwa firmy'), 'Acme')
-    await userEvent.click(screen.getByRole('button', { name: 'Dodaj firmę' }))
+    const dialog = await openAddDialog()
+    await userEvent.type(within(dialog).getByLabelText('Nazwa firmy'), 'Acme')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Dodaj firmę' }))
 
-    expect(await screen.findByText('Firma o tej nazwie już istnieje')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Firma o tej nazwie już istnieje')).toBeInTheDocument()
   })
 })

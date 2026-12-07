@@ -75,6 +75,9 @@ export const pl = {
     saveFailed: 'Nie udało się zapisać firmy',
   },
   companies: {
+    title: 'Firmy do sprawdzenia',
+    hint: 'Najdawniej sprawdzane są na górze.',
+    newTitle: 'Nowa firma',
     empty: 'Nie masz jeszcze żadnych firm',
     loadFailed: 'Nie udało się wczytać firm',
     colName: 'Firma',

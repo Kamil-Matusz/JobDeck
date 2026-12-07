@@ -75,6 +75,9 @@ export const en: typeof pl = {
     saveFailed: 'Could not save the company',
   },
   companies: {
+    title: 'Companies to check',
+    hint: 'Least recently checked come first.',
+    newTitle: 'New company',
     empty: 'No companies yet',
     loadFailed: 'Could not load companies',
     colName: 'Company',
