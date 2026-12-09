@@ -1,3 +1,3 @@
 # JobDeck API
 
-FastAPI + SQLModel + PostgreSQL. Instrukcja uruchomienia w głównym README repozytorium.
+FastAPI + SQLModel + PostgreSQL backend. See the [root README](../README.md) for setup and development.

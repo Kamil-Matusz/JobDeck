@@ -1,5 +1,12 @@
 {
   "skills": {
+    "create-readme": {
+      "commit": "a79765242d31b158ce279f11a88f7eb155a52aea",
+      "computedHash": "59e7a20cc6e183f31c0161a619b66f96d05656378c1cef886522b6845d33c953",
+      "skillPath": "skills/create-readme/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
     "fastapi-templates": {
       "commit": "c96b5f6552dba32e4492307493ee613581430715",
       "computedHash": "ff45d61c054d67cf62da1b1ce0107ac8185cf5061e80bbf38ac6156f4a5d0542",
