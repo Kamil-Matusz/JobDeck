@@ -10,7 +10,7 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    // Lokalnie backend działa na :8000 – przeglądarka widzi wszystko pod jednym adresem
+    // Locally the backend runs on :8000; the browser sees everything under one origin
     proxy: {
       '/api': 'http://localhost:8000',
     },

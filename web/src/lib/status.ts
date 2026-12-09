@@ -12,7 +12,7 @@ export const STATUS_ORDER: OfferStatus[] = [
 
 export const FINISHED_STATUSES: OfferStatus[] = ['rejected', 'withdrawn']
 
-// Od neutralnego przez złoto do zieleni, żeby było widać postęp; zakończone są wyciszone.
+// From neutral through gold to green so progress is visible; finished statuses are muted.
 export const STATUS_COLOR: Record<OfferStatus, string> = {
   saved: 'var(--color-ash)',
   applied: 'var(--color-gold)',

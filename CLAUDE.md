@@ -10,7 +10,7 @@ The repo is at an early scaffold stage. The source of truth for what to build ne
 - Spec: `docs/superpowers/specs/2026-12-01-jobdeck-design.md` (data model, statuses, security rules)
 - Plan: `docs/superpowers/plans/2026-12-01-jobdeck.md` (Tasks 0-12 with exact endpoint contracts, test names, and file layout). Execute it task-by-task, TDD-style, as its header instructs.
 
-Docs and comments are in Polish. The UI is bilingual (Polish default, English) via `react-i18next`: never hardcode user-facing text in components; add the key to `web/src/i18n/pl.ts` and its translation to `en.ts` (typed as `typeof pl`, so a missing key fails `tsc`).
+Docs are in Polish; code and config comments and placeholder values are in English. The UI is bilingual (Polish default, English) via `react-i18next`: never hardcode user-facing text in components; add the key to `web/src/i18n/pl.ts` and its translation to `en.ts` (typed as `typeof pl`, so a missing key fails `tsc`).
 
 Where the plan and the repo disagree, the repo wins: the dev database is named `jobdeck` (not `tracker`), tests use Testcontainers instead of a `*_test` database, Python runs only in Docker (no local Python/uv), and the frontend uses React 19, TypeScript 7, Vite 8, oxlint.
 
