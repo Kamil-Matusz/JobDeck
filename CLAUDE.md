@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 JobDeck is a private, single-user job-application tracker: companies, offers, status history (kanban + table), and CV PDFs stored on the owner's Google Drive and attached to offers. Monorepo with two independently deployed apps: `api/` (FastAPI) and `web/` (React + Vite).
 
 The repo is at an early scaffold stage. The source of truth for what to build next is:
-- Spec: `docs/superpowers/specs/2026-12-01-jobdeck-design.md` (data model, statuses, security rules)
-- Plan: `docs/superpowers/plans/2026-12-01-jobdeck.md` (Tasks 0-12 with exact endpoint contracts, test names, and file layout). Execute it task-by-task, TDD-style, as its header instructs.
+- Spec: `docs/specs/2026-12-01-jobdeck-design.md` (data model, statuses, security rules)
+- Plan: `docs/plans/2026-12-01-jobdeck.md` (Tasks 0-12 with exact endpoint contracts, test names, and file layout). Execute it task-by-task, TDD-style, as its header instructs.
 
 Docs are in Polish; code and config comments and placeholder values are in English. The UI is bilingual (Polish default, English) via `react-i18next`: never hardcode user-facing text in components; add the key to `web/src/i18n/pl.ts` and its translation to `en.ts` (typed as `typeof pl`, so a missing key fails `tsc`).
 

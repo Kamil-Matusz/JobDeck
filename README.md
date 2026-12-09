@@ -48,7 +48,7 @@ The repository is a monorepo with two independently deployed apps:
 | --- | --- |
 | [`api/`](api) | Python 3.12, FastAPI, SQLModel, Alembic, Authlib, Google API client, pytest + Testcontainers |
 | [`web/`](web) | React 19, TypeScript 7, Vite 8, Tailwind 4 + shadcn/ui, TanStack Query, dnd-kit, react-i18next, Vitest + MSW |
-| [`docs/`](docs/superpowers) | Design specs and implementation plans (in Polish) |
+| [`docs/`](docs) | Design specs and implementation plans (in Polish) |
 
 Every backend route lives under `/api`, and the browser always talks to a single origin: Vite proxies `/api` to the API locally, and a Vercel rewrite does the same in production. That means no CORS and plain same-origin session cookies.
 
@@ -166,4 +166,4 @@ Apply migrations to the production database before the first deploy:
 docker compose run --rm -e DATABASE_URL="<production-url>" api uv run alembic upgrade head
 ```
 
-The full step-by-step deployment checklist is Task 12 of the [implementation plan](docs/superpowers/plans/2026-12-01-jobdeck.md).
+The full step-by-step deployment checklist is Task 12 of the [implementation plan](docs/plans/2026-12-01-jobdeck.md).
