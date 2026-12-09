@@ -1,3 +1,5 @@
+import pytest
+
 from app.drive.client import DriveAuthError
 from tests.test_offers import make_company, make_offer, set_status
 
@@ -232,3 +234,47 @@ def test_archive_active_offer_with_delete_cv_409_without_calling_drive(auth_clie
     assert r.status_code == 409
     assert r.json()["detail"] == "offer_not_finished"
     assert fake_drive.trashed == []
+
+
+def fail_next_commit(monkeypatch, session):
+    def fail():
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(session, "commit", fail)
+
+
+def test_upload_trashes_drive_file_when_db_commit_fails(
+    auth_client, fake_drive, session, monkeypatch
+):
+    fail_next_commit(monkeypatch, session)
+
+    with pytest.raises(RuntimeError):
+        upload(auth_client)
+
+    assert fake_drive.trashed == ["file-1"]
+
+
+def test_delete_document_restores_drive_file_when_db_commit_fails(
+    auth_client, fake_drive, session, monkeypatch
+):
+    d = make_document(auth_client)
+    fail_next_commit(monkeypatch, session)
+
+    with pytest.raises(RuntimeError):
+        auth_client.delete(f"/api/documents/{d['id']}")
+
+    assert fake_drive.trashed == ["file-1"]
+    assert fake_drive.restored == ["file-1"]
+
+
+def test_archive_with_delete_cv_restores_drive_file_when_db_commit_fails(
+    auth_client, fake_drive, session, monkeypatch
+):
+    offer, _ = finished_offer_with_cv(auth_client)
+    fail_next_commit(monkeypatch, session)
+
+    with pytest.raises(RuntimeError):
+        archive_deleting_cv(auth_client, offer["id"])
+
+    assert fake_drive.trashed == ["file-1"]
+    assert fake_drive.restored == ["file-1"]

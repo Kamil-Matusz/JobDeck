@@ -11,7 +11,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Env / sekrety
+# Env / secrets
 .env
 .env.*
 !.env.example
@@ -19,11 +19,11 @@ dist/
 # Vercel
 .vercel/
 
-# Skille agentów (odtwarzane z skills-lock.json)
+# Agent skills (restored from skills-lock.json)
 .agents/
 .claude/skills/
 
-# Lokalne materiały referencyjne do designu (oura/DESIGN.md)
+# Local design reference material (oura/DESIGN.md)
 /oura
 DESIGN.md
 

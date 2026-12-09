@@ -81,6 +81,7 @@ class Upload:
 class FakeDriveClient:
     uploads: list[Upload] = field(default_factory=list)
     trashed: list[str] = field(default_factory=list)
+    restored: list[str] = field(default_factory=list)
     error: Exception | None = None
 
     def ensure_folder_path(self, path: str) -> str:
@@ -99,6 +100,11 @@ class FakeDriveClient:
         if self.error:
             raise self.error
         self.trashed.append(file_id)
+
+    def restore_file(self, file_id: str) -> None:
+        if self.error:
+            raise self.error
+        self.restored.append(file_id)
 
 
 @pytest.fixture

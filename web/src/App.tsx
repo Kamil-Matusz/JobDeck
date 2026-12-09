@@ -1,3 +1,4 @@
+import { Building2, FileText, SquareKanban, Table2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLogout, useMe } from '@/api/hooks'
@@ -18,6 +19,7 @@ import { Board } from '@/features/board/Board'
 import { OfferDrawer } from '@/features/offers/OfferDrawer'
 import { OfferForm } from '@/features/offers/OfferForm'
 import { OffersTable } from '@/features/offers/OffersTable'
+import { cn } from '@/lib/utils'
 
 export default function App() {
   return (
@@ -60,6 +62,13 @@ function useOfferParam() {
 
 type View = 'board' | 'table' | 'companies' | 'cv'
 
+const VIEWS = [
+  { id: 'board', icon: SquareKanban },
+  { id: 'table', icon: Table2 },
+  { id: 'companies', icon: Building2 },
+  { id: 'cv', icon: FileText },
+] as const satisfies readonly { id: View; icon: unknown }[]
+
 function AppShell() {
   const { t } = useTranslation()
   const { data: me } = useMe()
@@ -92,39 +101,28 @@ function AppShell() {
           </h1>
           <NewOfferDialog onOpenOffer={openOffer} />
         </div>
-        <div className="mt-10 flex gap-2" role="group" aria-label={t('shell.view')}>
-          <Button
-            variant={view === 'board' ? 'default' : 'outline'}
-            size="sm"
-            aria-pressed={view === 'board'}
-            onClick={() => setView('board')}
-          >
-            {t('shell.board')}
-          </Button>
-          <Button
-            variant={view === 'table' ? 'default' : 'outline'}
-            size="sm"
-            aria-pressed={view === 'table'}
-            onClick={() => setView('table')}
-          >
-            {t('shell.table')}
-          </Button>
-          <Button
-            variant={view === 'companies' ? 'default' : 'outline'}
-            size="sm"
-            aria-pressed={view === 'companies'}
-            onClick={() => setView('companies')}
-          >
-            {t('shell.companies')}
-          </Button>
-          <Button
-            variant={view === 'cv' ? 'default' : 'outline'}
-            size="sm"
-            aria-pressed={view === 'cv'}
-            onClick={() => setView('cv')}
-          >
-            {t('shell.cv')}
-          </Button>
+        <div
+          className="mt-10 flex gap-4 overflow-x-auto [scrollbar-width:none] sm:gap-6 shadow-[inset_0_-1px_0_var(--color-hairline)]"
+          role="group"
+          aria-label={t('shell.view')}
+        >
+          {VIEWS.map(({ id, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+              className={cn(
+                'flex shrink-0 items-center gap-2 rounded-t-sm border-b-2 px-1 pb-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                view === id
+                  ? 'border-primary text-ink'
+                  : 'border-transparent text-muted-foreground hover:border-hairline hover:text-ink',
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+              {t(`shell.${id}`)}
+            </button>
+          ))}
         </div>
         <div className="mt-6">
           {view === 'board' && <Board onOpenOffer={openOffer} />}

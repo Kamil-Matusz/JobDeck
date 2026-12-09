@@ -156,3 +156,13 @@ def test_trash_file_auth_error():
 
     with pytest.raises(DriveAuthError):
         GoogleDriveClient(service).trash_file("F")
+
+
+def test_restore_file_takes_file_out_of_trash():
+    service = MagicMock()
+    files = service.files.return_value
+
+    GoogleDriveClient(service).restore_file("F")
+
+    files.update.assert_called_once_with(fileId="F", body={"trashed": False})
+    files.update.return_value.execute.assert_called_once()

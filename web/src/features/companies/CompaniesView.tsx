@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -9,7 +10,13 @@ import {
 } from '@/api/hooks'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import {
   Table,
   TableBody,
@@ -137,10 +144,22 @@ export function CompaniesView() {
   const companies = useCompanies()
   const [now] = useState(() => new Date())
   const [editing, setEditing] = useState<CompanyRead | null>(null)
+  const titleId = useId()
 
   return (
-    <div className="grid gap-6 rounded-2xl border border-hairline bg-card p-6 sm:p-8">
-      <CompanyForm withDetails onSaved={() => {}} />
+    <section
+      aria-labelledby={titleId}
+      className="grid gap-6 rounded-2xl border border-hairline bg-card p-6 sm:p-8"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 id={titleId} className="font-heading text-2xl font-light text-ink">
+            {t('companies.title')}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t('companies.hint')}</p>
+        </div>
+        <NewCompanyDialog />
+      </div>
 
       {companies.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -192,6 +211,28 @@ export function CompaniesView() {
           {editing && <CompanyForm company={editing} onSaved={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
+  )
+}
+
+function NewCompanyDialog() {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Plus aria-hidden />
+          {t('company.add')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('companies.newTitle')}</DialogTitle>
+        </DialogHeader>
+        <CompanyForm withDetails onSaved={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
   )
 }

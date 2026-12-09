@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session, col, or_, select
 
 from app.db import SessionDep
-from app.documents import DriveDep, document_read
+from app.documents import DriveDep, document_read, undo_on_failure
 from app.models import (
     FINISHED_STATUSES,
     Company,
@@ -194,12 +194,14 @@ def archive_offer_and_trash_cv(offer_id: int, session: SessionDep, drive: DriveD
         return _archive(session, offer)
     if document_read(session, document).offers_count > 1:
         raise HTTPException(409, "document_in_use")
-    drive.trash_file(document.drive_file_id)
-    offer.cv_document_id = None
-    session.add(offer)
-    session.flush()
-    session.delete(document)
-    return _archive(session, offer)
+    file_id = document.drive_file_id
+    drive.trash_file(file_id)
+    with undo_on_failure(lambda: drive.restore_file(file_id)):
+        offer.cv_document_id = None
+        session.add(offer)
+        session.flush()
+        session.delete(document)
+        return _archive(session, offer)
 
 
 @router.post("/{offer_id}/unarchive")

@@ -15,6 +15,11 @@ export const en: typeof pl = {
     rejected: 'Rejected',
     withdrawn: 'Withdrawn',
   },
+  workMode: {
+    remote: 'Remote',
+    hybrid: 'Hybrid',
+    onsite: 'On-site',
+  },
   auth: {
     eyebrow: 'Private job application tracker',
     headline: 'Every application',
@@ -44,7 +49,9 @@ export const en: typeof pl = {
   board: {
     loadFailed: 'Could not load offers',
     refreshFailed: 'Could not refresh offers',
-    finished: 'Closed ({{count}})',
+    finished: 'Closed',
+    finishedHint: 'Rejected and withdrawn',
+    dropHere: 'Drop an offer here',
     archiveAll: 'Archive all',
     archivedCount: 'Archived offers: {{count}}',
     archiveAllFailed: 'Could not archive the offers',
@@ -68,6 +75,9 @@ export const en: typeof pl = {
     saveFailed: 'Could not save the company',
   },
   companies: {
+    title: 'Companies to check',
+    hint: 'Least recently checked come first.',
+    newTitle: 'New company',
     empty: 'No companies yet',
     loadFailed: 'Could not load companies',
     colName: 'Company',
