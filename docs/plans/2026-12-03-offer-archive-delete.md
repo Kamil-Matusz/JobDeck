@@ -8,7 +8,7 @@
 
 **Tech stack:** FastAPI + SQLModel + Alembic (Docker), React 19 + TanStack Query + react-i18next + MSW/vitest.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-offer-archive-delete-design.md`
+**Spec:** `docs/specs/2026-12-03-offer-archive-delete-design.md`
 
 ## Global Constraints
 

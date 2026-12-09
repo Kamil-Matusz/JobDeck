@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 19, TanStack Query, react-i18next, Vitest + Testing Library.
 
-**Spec:** `docs/superpowers/specs/2026-12-06-cv-upload-name-design.md`
+**Spec:** `docs/specs/2026-12-06-cv-upload-name-design.md`
 
 ## Global Constraints
 
