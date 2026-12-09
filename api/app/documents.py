@@ -1,3 +1,5 @@
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile
@@ -25,6 +27,15 @@ def drive_auth_handler(request: Request, exc: DriveAuthError) -> JSONResponse:
 def document_read(session: Session, document: Document) -> DocumentRead:
     count = session.exec(select(func.count()).where(Offer.cv_document_id == document.id)).one()
     return DocumentRead(**document.model_dump(), offers_count=count)
+
+
+@contextmanager
+def undo_on_failure(undo: Callable[[], None]) -> Iterator[None]:
+    try:
+        yield
+    except Exception:
+        undo()
+        raise
 
 
 def _read_pdf(file: UploadFile) -> bytes:
@@ -61,8 +72,9 @@ def upload_document(
     document = Document(
         name=uploaded.name, drive_file_id=uploaded.id, web_view_link=uploaded.web_view_link
     )
-    session.add(document)
-    session.commit()
+    with undo_on_failure(lambda: drive.trash_file(uploaded.id)):
+        session.add(document)
+        session.commit()
     session.refresh(document)
     return document_read(session, document)
 
@@ -74,7 +86,9 @@ def delete_document(document_id: int, session: SessionDep, drive: DriveDep) -> R
         raise HTTPException(404, "document_not_found")
     if document_read(session, document).offers_count:
         raise HTTPException(409, "document_in_use")
-    drive.trash_file(document.drive_file_id)
-    session.delete(document)
-    session.commit()
+    file_id = document.drive_file_id
+    drive.trash_file(file_id)
+    with undo_on_failure(lambda: drive.restore_file(file_id)):
+        session.delete(document)
+        session.commit()
     return Response(status_code=204)

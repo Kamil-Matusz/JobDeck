@@ -30,6 +30,8 @@ class DriveClient(Protocol):
 
     def trash_file(self, file_id: str) -> None: ...
 
+    def restore_file(self, file_id: str) -> None: ...
+
 
 def sanitize_filename(name: str) -> str:
     name = name.replace("/", "-").replace("\\", "-").strip()
@@ -104,6 +106,9 @@ class GoogleDriveClient(DriveClient):
         except HttpError as e:
             if e.resp.status != 404:
                 raise
+
+    def restore_file(self, file_id: str) -> None:
+        _execute(self._service.files().update(fileId=file_id, body={"trashed": False}))
 
     def _find_folder(self, name: str, parent_id: str) -> str | None:
         query = (
