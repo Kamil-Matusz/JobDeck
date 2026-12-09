@@ -40,13 +40,13 @@ npm run typecheck                       # tsc -b
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`) runs the `api` job only on changes under `api/**` and the `web` job only on `web/**` (both on workflow changes). The api job runs uv directly on the runner (Testcontainers uses the runner's Docker) and sets `COOKIE_SECURE=false`.
+CI (`.github/workflows/ci.yml`) runs the `api` job only on changes under `api/**` and the `web` job only on `web/**` (both on workflow changes). The api job runs uv directly on the runner (Testcontainers uses the runner's Docker) and sets `COOKIE_SECURE=false`; it also runs `alembic upgrade head && alembic check` against a Postgres service, since tests use `create_all` and would not catch a missing migration.
 
 ## Architecture
 
 - **Single origin.** Every backend route lives under `/api`. Locally Vite proxies `/api` to `localhost:8000`; on Vercel the `web` project rewrites `/api/*` to the separate `api` project (`web/vercel.json`, the destination URL is still a placeholder). There is no CORS setup by design. Cookies are same-origin session cookies (Starlette `SessionMiddleware`, `https_only` from `COOKIE_SECURE`).
 - **App factory.** `api/app/main.py` exposes `create_app()` and a module-level `app` (Vercel entrypoint `app.main:app` in `pyproject.toml`). Tests build a fresh app with `create_app()` in `tests/conftest.py`. Routers are attached to an `APIRouter(prefix="/api")`.
-- **Settings.** `app/settings.py` uses pydantic-settings reading `api/.env`; access through the cached `get_settings()`.
+- **Settings.** `app/settings.py` uses pydantic-settings reading `api/.env`; access through the cached `get_settings()`. With `COOKIE_SECURE=true` it refuses to start unless `SESSION_SECRET` has ≥ 32 chars and `FERNET_KEY` is a valid Fernet key.
 - **Auth model (planned).** Google OAuth via Authlib, only `ALLOWED_EMAIL` may log in. All routes except `/api/health` and `/api/auth/*` require `require_user`. The Google refresh token is stored Fernet-encrypted in `GoogleCredential(id=1)`. The only Drive scope allowed is `drive.file`; never request broader Drive access.
 - **Drive (planned).** Only the backend talks to Drive, through a `DriveClient` Protocol so tests inject a fake (`fake_drive` fixture). `DriveAuthError` maps to `401 {"detail": "google_reauth_required"}`, which the frontend turns into a "reconnect Google" button. CV uploads are validated (PDF, ≤ 4 MB) before any Drive call.
 - **Test DB.** `tests/conftest.py` starts `postgres:16` via Testcontainers once per session and runs `create_all` (models must be imported before that); fixtures: `engine`, `session` (`TRUNCATE ... RESTART IDENTITY CASCADE` of all tables first), `client` (`get_session` overridden with that session). `app/db.py` holds the module-level `engine` and `get_session()`.

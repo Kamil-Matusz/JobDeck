@@ -36,6 +36,21 @@ jobs:
         working-directory: api
     env:
       COOKIE_SECURE: "false"
+      DATABASE_URL: postgresql+psycopg://jobdeck:jobdeck@localhost:5432/jobdeck
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jobdeck
+          POSTGRES_PASSWORD: jobdeck
+          POSTGRES_DB: jobdeck
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jobdeck"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -44,6 +59,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      # Tests build tables with create_all, so a missing migration only shows up here
+      - run: uv run alembic upgrade head && uv run alembic check
       - run: uv run pytest
 
   web:
