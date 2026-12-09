@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How an application moves · Steps</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #231a17;
+      --color-ink:     #f7f1e8;
+      --color-muted:   #cccac7;
+      --color-accent:  #ddaa61;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 960px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; color: var(--color-ink); margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Steps · JobDeck</p>
+    <h1>How an application moves</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="status-flow-dark-title status-flow-dark-desc">
+        <title id="status-flow-dark-title">How an application moves</title>
+        <desc id="status-flow-dark-desc">An application moves through five board stages, saved, applied, HR interview, tech interview, and offer, with the offer as the goal; any stage can end as rejected or withdrawn, and finished offers can be archived.</desc>
+        <rect width="100%" height="100%" fill="#231a17"/>
+
+        <g aria-hidden="true">
+          <rect x="40" y="120" width="176" height="48" fill="rgba(247,241,232,0.05)" data-role="rail" data-step="saved" data-index="1"/>
+          <rect x="216" y="120" width="176" height="48" fill="rgba(247,241,232,0.09)" data-role="rail" data-step="applied" data-index="2"/>
+          <rect x="392" y="120" width="176" height="48" fill="rgba(247,241,232,0.05)" data-role="rail" data-step="hr-interview" data-index="3"/>
+          <rect x="568" y="120" width="176" height="48" fill="rgba(247,241,232,0.09)" data-role="rail" data-step="tech-interview" data-index="4"/>
+          <rect x="744" y="120" width="176" height="48" fill="rgba(221,170,97,0.1)" data-role="rail" data-step="offer" data-index="5" data-focal="true"/>
+          <line x1="744" y1="120" x2="920" y2="120" stroke="#ddaa61" stroke-width="1"/>
+          <line x1="744" y1="168" x2="920" y2="168" stroke="#ddaa61" stroke-width="1"/>
+        </g>
+
+        <g font-family="'Geist Mono', ui-monospace, monospace" font-size="8" font-weight="600" letter-spacing="0.14em" text-anchor="middle">
+          <text x="128" y="44" fill="#cccac7" data-role="number" data-step="saved">01</text><line x1="128" y1="64" x2="128" y2="100" stroke="rgba(204,202,199,0.25)"/>
+          <text x="304" y="44" fill="#cccac7" data-role="number" data-step="applied">02</text><line x1="304" y1="64" x2="304" y2="100" stroke="rgba(204,202,199,0.25)"/>
+          <text x="480" y="44" fill="#cccac7" data-role="number" data-step="hr-interview">03</text><line x1="480" y1="64" x2="480" y2="100" stroke="rgba(204,202,199,0.25)"/>
+          <text x="656" y="44" fill="#cccac7" data-role="number" data-step="tech-interview">04</text><line x1="656" y1="64" x2="656" y2="100" stroke="rgba(204,202,199,0.25)"/>
+          <text x="832" y="44" fill="#ddaa61" data-role="number" data-step="offer">05</text><line x1="832" y1="64" x2="832" y2="100" stroke="#ddaa61"/>
+        </g>
+
+        <g aria-hidden="true" fill="#231a17" stroke-width="1">
+          <circle cx="128" cy="144" r="36" stroke="#f7f1e8" data-role="medallion" data-step="saved"/>
+          <circle cx="304" cy="144" r="36" stroke="#f7f1e8" data-role="medallion" data-step="applied"/>
+          <circle cx="480" cy="144" r="36" stroke="#f7f1e8" data-role="medallion" data-step="hr-interview"/>
+          <circle cx="656" cy="144" r="36" stroke="#f7f1e8" data-role="medallion" data-step="tech-interview"/>
+          <circle cx="832" cy="144" r="36" fill="#231a17" stroke="none"/><circle cx="832" cy="144" r="36" fill="rgba(221,170,97,0.1)" stroke="#ddaa61" data-role="medallion" data-step="offer" data-focal="true"/>
+        </g>
+        <g aria-hidden="true" fill="none" stroke="#f7f1e8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <g transform="translate(116 132)"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></g>
+          <g transform="translate(292 132)"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></g>
+          <g transform="translate(468 132)"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></g>
+          <g transform="translate(644 132)"><path d="M5 7l5 5l-5 5"/><path d="M12 19l7 0"/></g>
+          <g transform="translate(820 132)" stroke="#ddaa61"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/></g>
+        </g>
+
+        <g font-family="'Geist', system-ui, sans-serif" text-anchor="middle">
+          <text x="128" y="240" fill="#f7f1e8" font-size="12" font-weight="600">Saved</text><text x="128" y="268" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Found the offer,</text><text x="128" y="288" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">not applied yet</text>
+          <text x="304" y="240" fill="#f7f1e8" font-size="12" font-weight="600">Applied</text><text x="304" y="268" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Application sent</text><text x="304" y="288" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">with a CV attached</text>
+          <text x="480" y="240" fill="#f7f1e8" font-size="12" font-weight="600">HR interview</text><text x="480" y="268" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">First call with</text><text x="480" y="288" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">the recruiter</text>
+          <text x="656" y="240" fill="#f7f1e8" font-size="12" font-weight="600">Tech interview</text><text x="656" y="268" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Technical round or</text><text x="656" y="288" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">a take-home task</text>
+          <text x="832" y="240" fill="#ddaa61" font-size="12" font-weight="600">Offer</text><text x="832" y="268" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">You got an offer.</text><text x="832" y="288" fill="#cccac7" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Time to decide.</text>
+        </g>
+
+        <line x1="40" y1="320" x2="920" y2="320" stroke="rgba(247,241,232,0.1)" stroke-width="0.8"/>
+        <text x="40" y="340" fill="#cccac7" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+        <circle cx="52" cy="360" r="8" fill="#231a17" stroke="#f7f1e8"/><text x="68" y="364" fill="#cccac7" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Board column</text>
+        <circle cx="176" cy="360" r="8" fill="rgba(221,170,97,0.1)" stroke="#ddaa61"/><text x="192" y="364" fill="#cccac7" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Goal</text>
+        <text x="256" y="364" fill="#cccac7" font-size="8.5" font-family="'Geist', system-ui, sans-serif" font-style="italic">Any stage can end as Rejected or Withdrawn, and finished offers can be archived.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

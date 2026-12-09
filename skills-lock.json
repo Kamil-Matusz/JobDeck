@@ -7,6 +7,13 @@
       "source": "github/awesome-copilot",
       "sourceType": "github"
     },
+    "diagram-design": {
+      "commit": "383261a6273f37cd091a4d2981cf0d9c8b94a450",
+      "computedHash": "b7fe97d87d67fbdf268abc47d3fa46fdf9228c4df8a13f2346f0116e11426240",
+      "skillPath": "skills/diagram-design/SKILL.md",
+      "source": "cathrynlavery/diagram-design",
+      "sourceType": "github"
+    },
     "fastapi-templates": {
       "commit": "c96b5f6552dba32e4492307493ee613581430715",
       "computedHash": "ff45d61c054d67cf62da1b1ce0107ac8185cf5061e80bbf38ac6156f4a5d0542",

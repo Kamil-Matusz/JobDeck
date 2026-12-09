@@ -27,19 +27,20 @@ JobDeck keeps your job search in one place: the companies you watch, the offers 
 - **Duplicate detection.** Adding an offer whose URL already exists points you to the existing one.
 - **Polish and English UI**, with layouts that work on a phone.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/status-flow-dark.svg">
+  <img src="docs/diagrams/status-flow.svg" alt="Application stages: saved, applied, HR interview, tech interview and offer; any stage can end as rejected or withdrawn, and finished offers can be archived" width="100%">
+</picture>
+
 > [!NOTE]
 > JobDeck requests only the [`drive.file`](https://developers.google.com/workspace/drive/api/guides/api-specific-auth#drive-scopes) scope, so it never has access to the rest of your Drive. The Google refresh token is stored encrypted with Fernet.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    B[Browser] -->|/| W["web<br/>React + Vite"]
-    B -->|/api/*| A["api<br/>FastAPI"]
-    A --> P[(PostgreSQL)]
-    A -->|drive.file| D[Google Drive]
-    A -->|OAuth| G[Google sign-in]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture-dark.svg">
+  <img src="docs/diagrams/architecture.svg" alt="JobDeck architecture: the browser reaches the React web app and, through a same-origin /api rewrite on Vercel, the FastAPI API, which talks to PostgreSQL, Google sign-in and Google Drive (drive.file scope only)" width="100%">
+</picture>
 
 The repository is a monorepo with two independently deployed apps:
 
