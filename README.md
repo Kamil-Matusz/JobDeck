@@ -52,6 +52,14 @@ The repository is a monorepo with two independently deployed apps:
 
 Every backend route lives under `/api`, and the browser always talks to a single origin: Vite proxies `/api` to the API locally, and a Vercel rewrite does the same in production. That means no CORS and plain same-origin session cookies.
 
+### Modules at a glance
+
+<img src="docs/diagrams/architecture-overview.svg" alt="JobDeck at a glance: the React frontend reaches the FastAPI auth, offers, companies and CV modules through a single-origin Vercel rewrite; auth and CV uploads go through a Google integration module, on top of PostgreSQL, Google OAuth, Google Drive, Vercel, GitHub Actions and Docker" width="100%">
+
+### Layers in detail
+
+<img src="docs/diagrams/architecture-layers.svg" alt="JobDeck architecture by layer: React views call the FastAPI backend over same-origin HTTPS; the backend validates requests, applies domain logic and persists to PostgreSQL, and its Google integration handles OAuth login, the Fernet-encrypted refresh token and CV uploads to a JobDeck/CV folder on Google Drive with the drive.file scope" width="100%">
+
 ## Getting started
 
 ### Prerequisites
